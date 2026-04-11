@@ -1,0 +1,38 @@
+docs/bootstrap-prompt.md
+  65e247b61bc9e083 1-120
+docs/recursive-session-experiment.md
+  65e247b61bc9e083 1-419
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8",
+  "base_commit_sha": "56869ff108bddf5e6d1c6f7a8d8337bc4c09065e",
+  "prompts": {
+    "1879554fe7e5ed88": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a0c56de-71cf-4402-b671-33e88b90c0b6",
+        "model": "claude-sonnet-4-6"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 0,
+      "overriden_lines": 0
+    },
+    "65e247b61bc9e083": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f681845d-191d-4800-95f9-629c9bd71091",
+        "model": "claude-opus-4-6"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 539,
+      "overriden_lines": 0
+    }
+  }
+}

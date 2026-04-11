@@ -1,0 +1,34 @@
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8",
+  "base_commit_sha": "cf74645197485c6627db841ad044bc4bec6a974e",
+  "prompts": {
+    "1879554fe7e5ed88": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a0c56de-71cf-4402-b671-33e88b90c0b6",
+        "model": "claude-sonnet-4-6"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 3,
+      "total_deletions": 3,
+      "accepted_lines": 3,
+      "overriden_lines": 0
+    },
+    "65e247b61bc9e083": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f681845d-191d-4800-95f9-629c9bd71091",
+        "model": "claude-opus-4-6"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 539,
+      "total_deletions": 0,
+      "accepted_lines": 539,
+      "overriden_lines": 0
+    }
+  }
+}

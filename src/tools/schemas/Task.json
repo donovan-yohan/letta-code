@@ -23,7 +23,8 @@
     },
     "budget_tokens": {
       "type": "integer",
-      "description": "Optional advisory token budget for the spawned subtree. Propagated to child Task calls for reporting and budgeting decisions."
+      "minimum": 0,
+      "description": "Optional non-negative advisory token budget for the spawned subtree. Propagated to child Task calls for reporting and budgeting decisions."
     },
     "agent_id": {
       "type": "string",

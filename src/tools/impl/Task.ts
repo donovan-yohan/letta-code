@@ -533,6 +533,7 @@ export function spawnBackgroundSubagentTask(
             conversationId: existingConversationId,
           },
           "error",
+          metadata,
         );
         const defaultSummary = `Agent "${description}" failed`;
         const summary = await resolveCompletionSummary(

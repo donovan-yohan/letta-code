@@ -20,6 +20,7 @@ import {
   isEmptyResponseRetryable,
   isInvalidToolCallIdsError,
   parseRetryAfterHeaderMs,
+  rebuildInputWithFreshDenials,
   shouldRetryRunMetadataError,
 } from "./agent/approval-recovery";
 import { handleBootstrapSessionState } from "./agent/bootstrapHandler";
@@ -1868,6 +1869,11 @@ ${SYSTEM_REMINDER_CLOSE}
           }
 
           await resolveAllPendingApprovals();
+          continue;
+        }
+
+        if (preStreamAction === "strip_stale_approval") {
+          currentInput = rebuildInputWithFreshDenials(currentInput, [], "");
           continue;
         }
 
@@ -3785,7 +3791,7 @@ async function runBidirectionalMode(
         );
 
         // Initial input is the user message
-        let currentInput: MessageCreate[] = [
+        let currentInput: Array<MessageCreate | ApprovalCreate> = [
           { role: "user", content: enrichedContent },
         ];
 
@@ -3860,6 +3866,11 @@ async function runBidirectionalMode(
               };
               console.log(JSON.stringify(recoveryMsg));
               await resolveAllPendingApprovals();
+              continue;
+            }
+
+            if (preStreamAction === "strip_stale_approval") {
+              currentInput = rebuildInputWithFreshDenials(currentInput, [], "");
               continue;
             }
 

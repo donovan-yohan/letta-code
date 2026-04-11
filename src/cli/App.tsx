@@ -4389,7 +4389,7 @@ export default function App({
             // Resets on each processConversation entry and on success.
             if (
               shouldAttemptApprovalRecovery({
-                approvalPendingDetected:
+                approvalConflictDetected:
                   preStreamAction === "resolve_approval_pending",
                 retries: llmApiErrorRetriesRef.current,
                 maxRetries: LLM_API_ERROR_MAX_RETRIES,
@@ -4414,6 +4414,20 @@ export default function App({
                   "",
                 );
               }
+              buffersRef.current.interrupted = false;
+              continue;
+            }
+
+            if (
+              shouldAttemptApprovalRecovery({
+                approvalConflictDetected:
+                  preStreamAction === "strip_stale_approval",
+                retries: llmApiErrorRetriesRef.current,
+                maxRetries: LLM_API_ERROR_MAX_RETRIES,
+              })
+            ) {
+              llmApiErrorRetriesRef.current += 1;
+              currentInput = rebuildInputWithFreshDenials(currentInput, [], "");
               buffersRef.current.interrupted = false;
               continue;
             }
@@ -5826,13 +5840,13 @@ export default function App({
           // This is the lazy recovery path: fetch real pending approvals, auto-deny, retry.
           // Works regardless of hasApprovalInPayload — stale queued approvals from an
           // interrupt may have been rejected by the backend.
-          const approvalPendingDetected =
+          const approvalConflictDetected =
             isApprovalPendingError(detailFromRun) ||
             isApprovalPendingError(latestErrorText);
 
           if (
             shouldAttemptApprovalRecovery({
-              approvalPendingDetected,
+              approvalConflictDetected,
               retries: llmApiErrorRetriesRef.current,
               maxRetries: LLM_API_ERROR_MAX_RETRIES,
             })

@@ -37,6 +37,7 @@ export {
   isNonRetryableProviderErrorDetail,
   isQuotaLimitErrorDetail,
   isRetryableProviderErrorDetail,
+  isStaleApprovalResponseError,
   parseRetryAfterHeaderMs,
   rebuildInputWithFreshDenials,
   shouldAttemptApprovalRecovery,

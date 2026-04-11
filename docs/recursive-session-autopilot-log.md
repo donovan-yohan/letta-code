@@ -70,6 +70,46 @@ This document records autonomous decisions, progress, and audit notes from the a
 - Write pilot identity and decomposition memory seeds
 - Test decomposition decision framework
 
+**Status:** Complete
+
+### Implementation Summary
+
+1. **Recursive-session skill (2A):** Created `.skills/recursive-session/SKILL.md` with:
+   - Decision framework: direct vs flat delegate vs recursive
+   - Decomposition patterns: by package, by concern, by complexity, by file group
+   - Budget and depth management guidance
+   - Result integration procedure
+   - Anti-patterns section
+   - Task shape reference table
+   - Adapted from design doc template with concrete code examples and Letta Code–specific context
+
+2. **Pilot memory seeds (2B/2C):** Created `docs/pilot-memory-seeds/` with three seed files:
+   - `identity.md` — pilot persona: recursive decomposition pilot that learns over time
+   - `decomposition.md` — learned strategies with task shape → strategy map, accumulated observations
+   - `codebase.md` — letta-code architecture knowledge relevant to decomposition decisions
+
+3. **Test (2D):** Structural validation — skill file follows SKILL.md spec with frontmatter, pilot memory seeds have YAML description metadata. Runtime behavioral testing of decomposition decisions deferred to Phase 4 evaluation.
+
+### Autonomous Decisions
+
+| Decision | Rationale |
+|----------|-----------|
+| Put skill in `.skills/` not `skills/` | `.skills/` is the project-scoped skill directory; `skills/` is the shipped built-in skill directory. This is an experiment-specific skill, not a built-in. |
+| Add anti-patterns section to skill | The design doc template was purely prescriptive; negative examples help prevent the most common decomposition mistakes |
+| Memory seeds go in docs, not directly in memory | These are templates to be loaded when bootstrapping a pilot agent, not persistent memory for the current agent |
+| Add task shape reference table | Consolidates the decision framework into a scannable lookup that a pilot can reference quickly |
+| Defer runtime decomposition testing to Phase 4 | Phase 2's deliverable is the skill + seeds; proving the pilot makes good decisions is an evaluation concern |
+
+### Files Changed
+- `.skills/recursive-session/SKILL.md` — new skill
+- `docs/pilot-memory-seeds/identity.md` — pilot identity seed
+- `docs/pilot-memory-seeds/decomposition.md` — decomposition strategy seed
+- `docs/pilot-memory-seeds/codebase.md` — codebase knowledge seed
+
+### Validation
+- `bun run typecheck` passes (no new TypeScript touched)
+- Skill file structure matches Letta Code SKILL.md spec
+
 ---
 
 ## Phase 3: Memory-Based Learning

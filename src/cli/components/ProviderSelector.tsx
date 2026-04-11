@@ -4,11 +4,15 @@ import {
   type AuthMethod,
   BYOK_PROVIDERS,
   type ByokProvider,
+  CUSTOM_PROVIDER_NAMES,
   checkProviderApiKey,
   createOrUpdateProvider,
   getConnectedProviders,
+  getCustomProviderConfig,
+  isValidCustomProviderBaseUrl,
   type ProviderField,
   type ProviderResponse,
+  parseCustomProviderModels,
   removeProviderByName,
 } from "../../providers/byok-providers";
 import {
@@ -95,6 +99,11 @@ export function ProviderSelector({
   // Check if a provider is connected
   const isConnected = useCallback(
     (provider: ByokProvider) => {
+      if (provider.id === "custom") {
+        return CUSTOM_PROVIDER_NAMES.some((name) =>
+          connectedProviders.has(name),
+        );
+      }
       return connectedProviders.has(provider.providerName);
     },
     [connectedProviders],
@@ -103,6 +112,15 @@ export function ProviderSelector({
   // Get provider ID if connected
   const getProviderId = useCallback(
     (provider: ByokProvider): string | undefined => {
+      if (provider.id === "custom") {
+        for (const name of CUSTOM_PROVIDER_NAMES) {
+          const providerId = connectedProviders.get(name)?.id;
+          if (providerId) {
+            return providerId;
+          }
+        }
+        return undefined;
+      }
       return connectedProviders.get(provider.providerName)?.id;
     },
     [connectedProviders],
@@ -284,19 +302,48 @@ export function ProviderSelector({
     const accessKey = fieldValues.accessKey?.trim();
     const region = fieldValues.region?.trim();
     const profile = fieldValues.profile?.trim();
+    const baseUrl = fieldValues.baseUrl?.trim();
+    const models = parseCustomProviderModels(fieldValues.models ?? "");
+    const customApiShape = authMethod?.apiShape;
+    const customProviderConfig = customApiShape
+      ? getCustomProviderConfig(customApiShape)
+      : null;
+    const providerType =
+      customProviderConfig?.providerType ?? provider.providerType;
+    const providerName =
+      customProviderConfig?.providerName ?? provider.providerName;
+
+    if (customApiShape) {
+      if (!baseUrl || !isValidCustomProviderBaseUrl(baseUrl)) {
+        setValidationState("invalid");
+        setValidationError(
+          "Base URL must be http(s) and cannot include a path, query, or fragment.",
+        );
+        return;
+      }
+      if (models.length === 0) {
+        setValidationState("invalid");
+        setValidationError(
+          "Enter at least one comma-separated model name for the custom provider.",
+        );
+        return;
+      }
+    }
 
     // If already validated, save
     if (validationState === "valid") {
       setValidationState("saving");
       try {
-        await createOrUpdateProvider(
-          provider.providerType,
-          provider.providerName,
-          apiKey,
+        await createOrUpdateProvider(providerType, providerName, apiKey, {
           accessKey,
           region,
           profile,
-        );
+          ...(customApiShape && {
+            apiShape: customApiShape,
+            baseUrl,
+            models,
+          }),
+        });
         // Refresh connected providers
         const providers = await getConnectedProviders();
         if (mountedRef.current) {
@@ -321,13 +368,16 @@ export function ProviderSelector({
     setValidationError(null);
 
     try {
-      await checkProviderApiKey(
-        provider.providerType,
-        apiKey,
+      await checkProviderApiKey(providerType, apiKey, {
         accessKey,
         region,
         profile,
-      );
+        ...(customApiShape && {
+          apiShape: customApiShape,
+          baseUrl,
+          models,
+        }),
+      });
       if (mountedRef.current) {
         setValidationState("valid");
       }
@@ -347,7 +397,15 @@ export function ProviderSelector({
 
     const { provider } = viewState;
     try {
-      await removeProviderByName(provider.providerName);
+      if (provider.id === "custom") {
+        await Promise.all(
+          CUSTOM_PROVIDER_NAMES.map((providerName) =>
+            removeProviderByName(providerName),
+          ),
+        );
+      } else {
+        await removeProviderByName(provider.providerName);
+      }
       // Refresh connected providers
       const providers = await getConnectedProviders();
       if (mountedRef.current) {

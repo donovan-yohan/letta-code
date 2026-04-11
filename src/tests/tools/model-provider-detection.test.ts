@@ -25,6 +25,10 @@ describe("isOpenAIModel", () => {
     expect(isOpenAIModel("anthropic/claude-sonnet-4-6")).toBe(false);
   });
 
+  test("detects custom openai-like BYOK handles", () => {
+    expect(isOpenAIModel("lc-custom-openai/gpt-4.1")).toBe(true);
+  });
+
   test("does not detect auto model ids/handles", () => {
     expect(isOpenAIModel("auto")).toBe(false);
     expect(isOpenAIModel("letta/auto")).toBe(false);
@@ -43,6 +47,16 @@ describe("deriveToolsetFromModel", () => {
     expect(deriveToolsetFromModel("letta/auto")).toBe("default");
     expect(deriveToolsetFromModel("auto-fast")).toBe("default");
     expect(deriveToolsetFromModel("letta/auto-fast")).toBe("default");
+  });
+
+  test("maps custom openai-like handles to codex toolset", () => {
+    expect(deriveToolsetFromModel("lc-custom-openai/gpt-4.1")).toBe("codex");
+  });
+
+  test("maps custom anthropic-like handles to default toolset", () => {
+    expect(deriveToolsetFromModel("lc-custom-anthropic/claude-sonnet-4")).toBe(
+      "default",
+    );
   });
 });
 

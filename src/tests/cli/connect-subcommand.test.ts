@@ -93,4 +93,53 @@ describe("connect subcommand", () => {
     expect(exitCode).toBe(1);
     expect(stderr.join("\n")).toContain("Missing IAM fields");
   });
+
+  test("validates required custom provider flags", async () => {
+    const { stderr, deps } = createIoDeps();
+
+    const exitCode = await runConnectSubcommand(["custom"], deps);
+
+    expect(exitCode).toBe(1);
+    expect(stderr.join("\n")).toContain("Custom provider requires --api-shape");
+  });
+
+  test("connects custom openai-like provider", async () => {
+    const { deps } = createIoDeps();
+
+    const exitCode = await runConnectSubcommand(
+      [
+        "custom",
+        "--api-shape",
+        "openai-like",
+        "--base-url",
+        "https://api.example.com",
+        "--api-key",
+        "sk-custom-123",
+        "--models",
+        "gpt-4.1, gpt-4o-mini",
+      ],
+      deps,
+    );
+
+    expect(exitCode).toBe(0);
+    expect(deps.checkProviderApiKey).toHaveBeenCalledWith(
+      "openai_like",
+      "sk-custom-123",
+      {
+        apiShape: "openai-like",
+        baseUrl: "https://api.example.com",
+        models: ["gpt-4.1", "gpt-4o-mini"],
+      },
+    );
+    expect(deps.createOrUpdateProvider).toHaveBeenCalledWith(
+      "openai_like",
+      "lc-custom-openai",
+      "sk-custom-123",
+      {
+        apiShape: "openai-like",
+        baseUrl: "https://api.example.com",
+        models: ["gpt-4.1", "gpt-4o-mini"],
+      },
+    );
+  });
 });

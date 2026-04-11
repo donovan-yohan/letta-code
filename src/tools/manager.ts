@@ -13,6 +13,7 @@ import {
   permissionMode as globalPermissionMode,
   type PermissionMode,
 } from "../permissions/mode";
+import { CUSTOM_OPENAI_PROVIDER_NAME } from "../providers/byok-providers";
 import { OPENAI_CODEX_PROVIDER_NAME } from "../providers/openai-codex-provider";
 import { telemetry } from "../telemetry";
 import { debugLog } from "../utils/debug";
@@ -1135,7 +1136,12 @@ export function isOpenAIModel(modelIdentifier: string): boolean {
     return (
       info.handle.startsWith("openai/") ||
       info.handle.startsWith(`${OPENAI_CODEX_PROVIDER_NAME}/`) ||
-      info.handle.startsWith("chatgpt_oauth/")
+      info.handle.startsWith("chatgpt_oauth/") ||
+      info.handle.startsWith("lc-openai/") ||
+      info.handle.startsWith("lc-zai/") ||
+      info.handle.startsWith("lc-zai-coding/") ||
+      info.handle.startsWith("lc-openrouter/") ||
+      info.handle.startsWith(CUSTOM_OPENAI_PROVIDER_NAME + "/")
     );
   }
   // Fallback: treat raw handle-style identifiers as OpenAI for openai/*
@@ -1143,7 +1149,12 @@ export function isOpenAIModel(modelIdentifier: string): boolean {
   return (
     modelIdentifier.startsWith("openai/") ||
     modelIdentifier.startsWith(`${OPENAI_CODEX_PROVIDER_NAME}/`) ||
-    modelIdentifier.startsWith("chatgpt_oauth/")
+    modelIdentifier.startsWith("chatgpt_oauth/") ||
+    modelIdentifier.startsWith("lc-openai/") ||
+    modelIdentifier.startsWith("lc-zai/") ||
+    modelIdentifier.startsWith("lc-zai-coding/") ||
+    modelIdentifier.startsWith("lc-openrouter/") ||
+    modelIdentifier.startsWith(CUSTOM_OPENAI_PROVIDER_NAME + "/")
   );
 }
 
@@ -1151,13 +1162,16 @@ export function isGeminiModel(modelIdentifier: string): boolean {
   const info = getModelInfo(modelIdentifier);
   if (info?.handle && typeof info.handle === "string") {
     return (
-      info.handle.startsWith("google/") || info.handle.startsWith("google_ai/")
+      info.handle.startsWith("google/") ||
+      info.handle.startsWith("google_ai/") ||
+      info.handle.startsWith("lc-gemini/")
     );
   }
   // Fallback: treat raw handle-style identifiers as Gemini
   return (
     modelIdentifier.startsWith("google/") ||
-    modelIdentifier.startsWith("google_ai/")
+    modelIdentifier.startsWith("google_ai/") ||
+    modelIdentifier.startsWith("lc-gemini/")
   );
 }
 

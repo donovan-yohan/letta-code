@@ -1,0 +1,102 @@
+---
+name: recursive-session
+description: Guide for recursively decomposing coding tasks into sub-sessions using the Task tool. Use when a task spans multiple files, packages, or concerns that benefit from independent sub-sessions with their own context.
+---
+
+# Recursive Session Decomposition
+
+This skill teaches you how to decompose coding tasks into sub-sessions, each with focused context, and to recurse when subtasks themselves need further decomposition.
+
+## When to Use
+
+- A task spans multiple files, packages, or concerns that can be worked on independently
+- Flat delegation would lose context that a sub-session could maintain
+- The task shape suggests natural boundaries (package, concern, complexity tier)
+
+## Decision Framework
+
+Before decomposing, run a short orientation:
+1. What is the task shape? (single-file, multi-file, cross-package, full-stack)
+2. Do I understand the relevant code paths and boundaries?
+3. Do I know what success looks like?
+4. If not, what kind of exploration session would reduce uncertainty fastest?
+
+Then decide:
+1. Can this task be completed in < 50 tool calls? → **Do it directly**
+2. Can it be split into 2–5 independent subtasks? → **Flat delegate** via `Task({ subagent_type: "general-purpose" })`
+3. Does any subtask itself need decomposition? → **Recursive**: spawn a sub-session with `Task` that itself has `Task` access and can further decompose
+
+## Decomposition Patterns
+
+### By Package/Module
+Split cross-package work into one sub-session per package. Each sub-session gets the package context + the interface contract.
+
+```
+Task({ subagent_type: "general-purpose", description: "Update API layer", prompt: "..." })
+Task({ subagent_type: "general-purpose", description: "Update frontend layer", prompt: "..." })
+```
+
+### By Concern (Implement / Review / Test)
+One sub-session implements, another reviews with fresh eyes, a third writes tests. The review sub-session gets NO implementation context — only the spec and the changed files.
+
+```
+Task({ subagent_type: "general-purpose", description: "Implement feature", prompt: "..." })
+// After completion:
+Task({ subagent_type: "general-purpose", description: "Review implementation", prompt: "Review these files for correctness: [list]. Do NOT read implementation notes, just verify against the spec: ..." })
+```
+
+### By Complexity
+Simple subtasks → direct Task delegation (lighter model, lower budget). Complex subtasks → recursive sub-session with own pilot context (capable model, higher budget).
+
+```
+// Simple — flat delegate
+Task({ subagent_type: "general-purpose", description: "Add unit tests", prompt: "...", budget_tokens: 5000 })
+
+// Complex — recursive sub-session with own decomposition authority
+Task({ subagent_type: "fork", description: "Refactor auth subsystem", prompt: "You have full decomposition authority. Break this down further if needed. ...", budget_tokens: 20000 })
+```
+
+## Budget and Depth Management
+
+The runtime enforces:
+- **Depth limit**: configurable via `LETTA_TASK_MAX_DEPTH` (default 5). When reached, further delegation is blocked.
+- **Advisory budget**: `budget_tokens` is propagated to children for planning, but not a hard stop in Phase 1.
+
+Guidelines:
+- Start with the default depth limit of 5 unless the task clearly needs more.
+- Use `budget_tokens` to give sub-sessions a sense of scale, not a strict ceiling.
+- Reserve depth for genuine decomposition, not work that fits in a single session.
+
+## Result Integration
+
+After sub-sessions complete:
+1. Read all results
+2. Check for consistency across sub-sessions (conflicting changes, duplicate work, missing coverage)
+3. If conflicts: create a reconciliation sub-session scoped to just the conflicting areas
+4. Write integration learnings to memory (`system/decomposition.md` or equivalent)
+
+## What to Remember
+
+After each session, update memory with:
+- Which decomposition pattern worked for this task shape
+- What went wrong and how it was fixed
+- Any new patterns discovered
+- Which subtask shapes needed recursion vs flat delegation
+
+## Anti-Patterns
+
+- **Over-decomposing**: If a task fits in one session, don't split it. Decomposition has overhead (context setup, result integration, potential conflicts).
+- **Premature recursion**: Only recurse when you genuinely don't know enough to decompose further yourself. If you can plan all the subtasks, flat delegate.
+- **Orphaned sub-sessions**: Always collect and integrate results. A sub-session whose output is never read is wasted work.
+- **Same-file conflicts**: Don't dispatch multiple sub-sessions to edit the same file unless you've partitioned the edits clearly.
+
+## Task Shapes Reference
+
+| Task Shape | Recommended Approach |
+|------------|---------------------|
+| Single-file bug fix | Direct (no delegation) |
+| Multi-file refactor in one package | Flat delegate (2–3 sub-sessions by file group) |
+| Feature spanning 2–3 packages | Flat or 1-level recursive (one sub-session per package) |
+| Full-stack feature (API + frontend + DB + tests) | Recursive (decompose by layer, each layer may decompose further) |
+| Cross-repo dependency update | Recursive (one sub-session per repo, coordination via contracts) |
+| Open-ended exploration | Direct with `explore` subagent, no decomposition needed |

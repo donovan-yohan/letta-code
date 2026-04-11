@@ -421,9 +421,9 @@ export function rebuildInputWithFreshDenials(
  * Centralizes the retry-budget check used by both TUI and headless.
  */
 export function shouldAttemptApprovalRecovery(opts: {
-  approvalPendingDetected: boolean;
+  approvalConflictDetected: boolean;
   retries: number;
   maxRetries: number;
 }): boolean {
-  return opts.approvalPendingDetected && opts.retries < opts.maxRetries;
+  return opts.approvalConflictDetected && opts.retries < opts.maxRetries;
 }

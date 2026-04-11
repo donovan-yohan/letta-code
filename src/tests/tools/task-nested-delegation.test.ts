@@ -12,15 +12,11 @@ import { readFileSync, unlinkSync } from "node:fs";
 import type { SubagentConfig } from "../../agent/subagents";
 import { buildSubagentChildEnv } from "../../agent/subagents/manager";
 import type { SubagentState } from "../../cli/helpers/subagentState";
-import {
-  clearAllSubagents,
-  registerSubagent,
-  updateSubagent,
-} from "../../cli/helpers/subagentState";
+import { clearAllSubagents } from "../../cli/helpers/subagentState";
 import { backgroundTasks } from "../../tools/impl/process_manager";
 import {
+  getTaskRecursionLimitError,
   spawnBackgroundSubagentTask,
-  waitForBackgroundSubagentLink,
 } from "../../tools/impl/Task";
 
 describe("nested delegation metadata chain", () => {
@@ -84,8 +80,6 @@ describe("nested delegation metadata chain", () => {
 
     // Now verify that a process at depth 5 would be blocked from
     // further delegation by checking getTaskRecursionLimitError.
-    // We import it dynamically to avoid side effects.
-    const { getTaskRecursionLimitError } = require("../../tools/impl/Task");
     const error = getTaskRecursionLimitError(envAtDepth5);
     expect(error).toContain("depth 5");
     expect(error).toContain("max 5");
@@ -95,25 +89,32 @@ describe("nested delegation metadata chain", () => {
   test("background task spawn propagates metadata through real wiring", async () => {
     /**
      * This test exercises the full background-task wiring with a mocked
-     * spawnSubagentImpl. The mock captures the child env that the real
-     * spawn path would pass to the child process, and we verify that
-     * depth/budget metadata is present in the transcript output.
+     * spawnSubagentImpl. The real spawn helper receives positional args,
+     * not an env object, so this test verifies the transcript metadata
+     * emitted by the background task wrapper.
      */
-    let capturedEnv: NodeJS.ProcessEnv | undefined;
-
-    const spawnSubagentImpl = mock(async (args: any) => {
-      // In the real code, args are the resolved CLI args + env.
-      // The spawn path calls buildSubagentChildEnv internally, but
-      // since we mock spawnSubagentImpl we capture what gets passed.
-      capturedEnv = args?.env ?? process.env;
-      return {
-        agentId: "agent-nested-test",
-        conversationId: "conv-nested-test",
-        report: "nested task completed successfully",
-        success: true,
-        totalTokens: 120,
-      };
-    });
+    const spawnSubagentImpl = mock(
+      async (
+        _type: string,
+        _prompt: string,
+        _userModel: string | undefined,
+        _subagentId: string,
+        _signal?: AbortSignal,
+        _existingAgentId?: string,
+        _existingConversationId?: string,
+        _maxTurns?: number,
+        _forkedContext?: boolean,
+        _budgetTokens?: number,
+      ) => {
+        return {
+          agentId: "agent-nested-test",
+          conversationId: "conv-nested-test",
+          report: "nested task completed successfully",
+          success: true,
+          totalTokens: 120,
+        };
+      },
+    );
 
     const generateSubagentIdImpl = () => "subagent-nested-1";
     const registerSubagentImpl = mock(() => {});

@@ -91,7 +91,7 @@ export function shouldAttemptPostStopApprovalRecovery(params: {
     params.stopReason === "error" && params.runIdsSeen === 0;
 
   return shouldAttemptApprovalRecovery({
-    approvalPendingDetected: approvalDesyncDetected || genericNoRunError,
+    approvalConflictDetected: approvalDesyncDetected || genericNoRunError,
     retries: params.retries,
     maxRetries: MAX_POST_STOP_APPROVAL_RECOVERY,
   });

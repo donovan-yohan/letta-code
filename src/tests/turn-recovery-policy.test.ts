@@ -530,7 +530,7 @@ describe("shouldAttemptApprovalRecovery", () => {
   test("true when detected and under budget", () => {
     expect(
       shouldAttemptApprovalRecovery({
-        approvalPendingDetected: true,
+        approvalConflictDetected: true,
         retries: 0,
         maxRetries: 3,
       }),
@@ -540,7 +540,7 @@ describe("shouldAttemptApprovalRecovery", () => {
   test("true at boundary (retries < max)", () => {
     expect(
       shouldAttemptApprovalRecovery({
-        approvalPendingDetected: true,
+        approvalConflictDetected: true,
         retries: 2,
         maxRetries: 3,
       }),
@@ -550,7 +550,7 @@ describe("shouldAttemptApprovalRecovery", () => {
   test("false when budget exhausted (retries === max)", () => {
     expect(
       shouldAttemptApprovalRecovery({
-        approvalPendingDetected: true,
+        approvalConflictDetected: true,
         retries: 3,
         maxRetries: 3,
       }),
@@ -560,7 +560,7 @@ describe("shouldAttemptApprovalRecovery", () => {
   test("false when over budget", () => {
     expect(
       shouldAttemptApprovalRecovery({
-        approvalPendingDetected: true,
+        approvalConflictDetected: true,
         retries: 5,
         maxRetries: 3,
       }),
@@ -570,7 +570,7 @@ describe("shouldAttemptApprovalRecovery", () => {
   test("false when not detected", () => {
     expect(
       shouldAttemptApprovalRecovery({
-        approvalPendingDetected: false,
+        approvalConflictDetected: false,
         retries: 0,
         maxRetries: 3,
       }),
@@ -582,12 +582,12 @@ describe("shouldAttemptApprovalRecovery", () => {
   // Both should produce the same result for the same inputs.
   test("parity: same inputs → same decision regardless of caller", () => {
     const tuiResult = shouldAttemptApprovalRecovery({
-      approvalPendingDetected: true,
+      approvalConflictDetected: true,
       retries: 1,
       maxRetries: 3,
     });
     const headlessResult = shouldAttemptApprovalRecovery({
-      approvalPendingDetected: true,
+      approvalConflictDetected: true,
       retries: 1,
       maxRetries: 3,
     });

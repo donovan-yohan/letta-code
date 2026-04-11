@@ -16,6 +16,8 @@ import { isZaiNonRetryableError } from "../cli/helpers/zaiErrors";
 
 const INVALID_TOOL_CALL_IDS_FRAGMENT = "invalid tool call ids";
 const APPROVAL_PENDING_DETAIL_FRAGMENT = "waiting for approval";
+const STALE_APPROVAL_RESPONSE_FRAGMENT =
+  "no tool call is currently awaiting approval";
 const CONVERSATION_BUSY_DETAIL_FRAGMENT = "is currently being processed";
 const EMPTY_RESPONSE_DETAIL_FRAGMENT = "empty content in";
 const RETRYABLE_PROVIDER_DETAIL_PATTERNS = [
@@ -106,6 +108,12 @@ export function isInvalidToolCallIdsError(detail: unknown): boolean {
 export function isApprovalPendingError(detail: unknown): boolean {
   if (typeof detail !== "string") return false;
   return detail.toLowerCase().includes(APPROVAL_PENDING_DETAIL_FRAGMENT);
+}
+
+/** Server has no pending approval but client sent an approval response (stale). */
+export function isStaleApprovalResponseError(detail: unknown): boolean {
+  if (typeof detail !== "string") return false;
+  return detail.toLowerCase().includes(STALE_APPROVAL_RESPONSE_FRAGMENT);
 }
 
 /** Conversation is busy (another request is being processed). */
@@ -273,11 +281,13 @@ export function getTransientRetryDelayMs(opts: {
 
 export type PreStreamConflictKind =
   | "approval_pending"
+  | "stale_approval_response"
   | "conversation_busy"
   | null;
 
 export type PreStreamErrorAction =
   | "resolve_approval_pending"
+  | "strip_stale_approval"
   | "retry_conversation_busy"
   | "retry_transient"
   | "rethrow";
@@ -292,6 +302,7 @@ export interface PreStreamErrorOptions {
 export function classifyPreStreamConflict(
   detail: unknown,
 ): PreStreamConflictKind {
+  if (isStaleApprovalResponseError(detail)) return "stale_approval_response";
   if (isApprovalPendingError(detail)) return "approval_pending";
   if (isConversationBusyError(detail)) return "conversation_busy";
   return null;
@@ -308,6 +319,10 @@ export function getPreStreamErrorAction(
 
   if (kind === "approval_pending") {
     return "resolve_approval_pending";
+  }
+
+  if (kind === "stale_approval_response") {
+    return "strip_stale_approval";
   }
 
   if (

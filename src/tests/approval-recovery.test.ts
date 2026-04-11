@@ -7,6 +7,7 @@ import {
   isApprovalPendingError,
   isConversationBusyError,
   isInvalidToolCallIdsError,
+  isStaleApprovalResponseError,
   rebuildInputWithFreshDenials,
 } from "../agent/approval-recovery";
 import { extractApprovals } from "../agent/check-approval";
@@ -105,6 +106,31 @@ describe("isApprovalPendingError", () => {
   });
 });
 
+describe("isStaleApprovalResponseError", () => {
+  const REAL_ERROR_DETAIL =
+    "Cannot process approval response: No tool call is currently awaiting approval. Please send a regular message to interact with the agent.";
+
+  test("detects stale approval response error", () => {
+    expect(isStaleApprovalResponseError(REAL_ERROR_DETAIL)).toBe(true);
+  });
+
+  test("detects stale approval response error case-insensitively", () => {
+    expect(
+      isStaleApprovalResponseError(
+        "NO TOOL CALL IS CURRENTLY AWAITING APPROVAL",
+      ),
+    ).toBe(true);
+  });
+
+  test("returns false for approval-pending errors", () => {
+    expect(
+      isStaleApprovalResponseError(
+        "The agent is waiting for approval on a tool call.",
+      ),
+    ).toBe(false);
+  });
+});
+
 describe("isConversationBusyError", () => {
   const REAL_ERROR_DETAIL =
     "CONFLICT: Cannot send a new message: Another request is currently being processed for this conversation.";
@@ -154,10 +180,15 @@ describe("classifyPreStreamConflict", () => {
   test("classifies approval-pending conflict distinctly from busy conflict", () => {
     const approvalDetail =
       "CONFLICT: Cannot send a new message: The agent is waiting for approval on a tool call.";
+    const staleApprovalDetail =
+      "Cannot process approval response: No tool call is currently awaiting approval. Please send a regular message to interact with the agent.";
     const busyDetail =
       "CONFLICT: Cannot send a new message: Another request is currently being processed for this conversation.";
 
     expect(classifyPreStreamConflict(approvalDetail)).toBe("approval_pending");
+    expect(classifyPreStreamConflict(staleApprovalDetail)).toBe(
+      "stale_approval_response",
+    );
     expect(classifyPreStreamConflict(busyDetail)).toBe("conversation_busy");
   });
 
@@ -174,6 +205,13 @@ describe("getPreStreamErrorAction", () => {
     expect(getPreStreamErrorAction(detail, 0, 1)).toBe(
       "resolve_approval_pending",
     );
+  });
+
+  test("returns strip_stale_approval for stale approval response details", () => {
+    const detail =
+      "Cannot process approval response: No tool call is currently awaiting approval. Please send a regular message to interact with the agent.";
+
+    expect(getPreStreamErrorAction(detail, 0, 1)).toBe("strip_stale_approval");
   });
 
   test("returns retry_conversation_busy when busy and retries remain", () => {

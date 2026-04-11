@@ -4418,6 +4418,20 @@ export default function App({
               continue;
             }
 
+            if (
+              shouldAttemptApprovalRecovery({
+                approvalPendingDetected:
+                  preStreamAction === "strip_stale_approval",
+                retries: llmApiErrorRetriesRef.current,
+                maxRetries: LLM_API_ERROR_MAX_RETRIES,
+              })
+            ) {
+              llmApiErrorRetriesRef.current += 1;
+              currentInput = rebuildInputWithFreshDenials(currentInput, [], "");
+              buffersRef.current.interrupted = false;
+              continue;
+            }
+
             // Check for 409 "conversation busy" error - retry with exponential backoff
             if (preStreamAction === "retry_conversation_busy") {
               conversationBusyRetriesRef.current += 1;

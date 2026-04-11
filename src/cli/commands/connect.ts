@@ -2,9 +2,13 @@
 // Command handlers for provider connection management in TUI slash commands
 
 import {
+  CUSTOM_PROVIDER_NAMES,
   checkProviderApiKey,
   createOrUpdateProvider,
+  getCustomProviderConfig,
   getProviderByName,
+  isValidCustomProviderBaseUrl,
+  parseCustomProviderModels,
   removeProviderByName,
 } from "../../providers/byok-providers";
 import {
@@ -202,11 +206,62 @@ function formatBedrockUsage(): string {
 }
 
 function formatApiKeyUsage(provider: ResolvedConnectProvider): string {
+  if (provider.canonical === "custom") {
+    return formatCustomUsage();
+  }
   return [
     `Usage: /connect ${provider.canonical} <api_key>`,
     "",
     `Connect to ${provider.byokProvider.displayName} by providing your API key.`,
   ].join("\n");
+}
+
+function formatCustomUsage(): string {
+  return [
+    "Usage: /connect custom --api-shape <anthropic-like|openai-like> --base-url <url> --api-key <key> --models <comma,separated,models>",
+    "",
+    "Examples:",
+    "  /connect custom --api-shape openai-like --base-url https://api.example.com --api-key sk-... --models gpt-4.1,gpt-4o-mini",
+    "  /connect custom --api-shape anthropic-like --base-url https://api.example.com --api-key sk-ant-... --models claude-sonnet-4,claude-haiku-4",
+  ].join("\n");
+}
+
+function parseFlagArgs(args: string[]): {
+  values: Record<string, string>;
+  error?: string;
+} {
+  const values: Record<string, string> = {};
+
+  for (let i = 0; i < args.length; i += 1) {
+    const token = args[i] ?? "";
+    if (!token.startsWith("--")) {
+      return { values, error: `Unexpected argument: ${token}` };
+    }
+
+    const eqIndex = token.indexOf("=");
+    if (eqIndex !== -1) {
+      const key = token.slice(2, eqIndex);
+      const value = token.slice(eqIndex + 1);
+      if (!key || !value) {
+        return {
+          values,
+          error: `Missing value for --${key || token.slice(2)}`,
+        };
+      }
+      values[key] = value;
+      continue;
+    }
+
+    const key = token.slice(2);
+    const value = args[i + 1];
+    if (!value || value.startsWith("--")) {
+      return { values, error: `Missing value for --${key}` };
+    }
+    values[key] = value;
+    i += 1;
+  }
+
+  return { values };
 }
 
 function formatZaiCodingPlanPrompt(apiKey?: string): string {
@@ -352,6 +407,137 @@ async function handleConnectApiKeyProvider(
   }
 }
 
+async function handleConnectCustomProvider(
+  ctx: ConnectCommandContext,
+  msg: string,
+  provider: ResolvedConnectProvider,
+  args: string[],
+): Promise<void> {
+  const parsed = parseFlagArgs(args);
+  if (parsed.error) {
+    addCommandResult(
+      ctx.buffersRef,
+      ctx.refreshDerived,
+      msg,
+      `${parsed.error}\n\n${formatCustomUsage()}`,
+      false,
+    );
+    return;
+  }
+
+  const apiShape = parsed.values["api-shape"];
+  const baseUrl = parsed.values["base-url"];
+  const apiKey = parsed.values["api-key"];
+  const models = parseCustomProviderModels(parsed.values.models ?? "");
+
+  if (apiShape !== "anthropic-like" && apiShape !== "openai-like") {
+    addCommandResult(
+      ctx.buffersRef,
+      ctx.refreshDerived,
+      msg,
+      `Custom provider requires --api-shape <anthropic-like|openai-like>.\n\n${formatCustomUsage()}`,
+      false,
+    );
+    return;
+  }
+
+  if (!baseUrl || !isValidCustomProviderBaseUrl(baseUrl)) {
+    addCommandResult(
+      ctx.buffersRef,
+      ctx.refreshDerived,
+      msg,
+      `Custom provider requires a valid --base-url without path, query, or fragment.\n\n${formatCustomUsage()}`,
+      false,
+    );
+    return;
+  }
+
+  if (!apiKey) {
+    addCommandResult(
+      ctx.buffersRef,
+      ctx.refreshDerived,
+      msg,
+      `Custom provider requires --api-key.\n\n${formatCustomUsage()}`,
+      false,
+    );
+    return;
+  }
+
+  if (models.length === 0) {
+    addCommandResult(
+      ctx.buffersRef,
+      ctx.refreshDerived,
+      msg,
+      `Custom provider requires --models with at least one comma-separated model name.\n\n${formatCustomUsage()}`,
+      false,
+    );
+    return;
+  }
+
+  const customProvider = getCustomProviderConfig(apiShape);
+  const cmdId = addCommandResult(
+    ctx.buffersRef,
+    ctx.refreshDerived,
+    msg,
+    `Validating ${provider.byokProvider.displayName} API key...`,
+    true,
+    "running",
+  );
+
+  ctx.setCommandRunning(true);
+  try {
+    await checkProviderApiKey(customProvider.providerType, apiKey, {
+      apiShape,
+      baseUrl,
+      models,
+    });
+
+    updateCommandResult(
+      ctx.buffersRef,
+      ctx.refreshDerived,
+      cmdId,
+      msg,
+      `Saving ${provider.byokProvider.displayName} provider...`,
+      true,
+      "running",
+    );
+
+    await createOrUpdateProvider(
+      customProvider.providerType,
+      customProvider.providerName,
+      apiKey,
+      {
+        apiShape,
+        baseUrl,
+        models,
+      },
+    );
+
+    updateCommandResult(
+      ctx.buffersRef,
+      ctx.refreshDerived,
+      cmdId,
+      msg,
+      `✓ Successfully connected to ${provider.byokProvider.displayName}!\n\n` +
+        `Provider '${customProvider.providerName}' created/updated in Letta.`,
+      true,
+      "finished",
+    );
+  } catch (error) {
+    updateCommandResult(
+      ctx.buffersRef,
+      ctx.refreshDerived,
+      cmdId,
+      msg,
+      `✗ Failed to connect ${provider.byokProvider.displayName}: ${getErrorMessage(error)}`,
+      false,
+      "finished",
+    );
+  } finally {
+    ctx.setCommandRunning(false);
+  }
+}
+
 async function handleConnectBedrock(
   ctx: ConnectCommandContext,
   msg: string,
@@ -422,9 +608,11 @@ async function handleConnectBedrock(
     await checkProviderApiKey(
       provider.byokProvider.providerType,
       method === "iam" ? parsed.secretKey : "",
-      method === "iam" ? parsed.accessKey : undefined,
-      parsed.region,
-      method === "profile" ? parsed.profile : undefined,
+      {
+        accessKey: method === "iam" ? parsed.accessKey : undefined,
+        region: parsed.region,
+        profile: method === "profile" ? parsed.profile : undefined,
+      },
     );
 
     updateCommandResult(
@@ -441,9 +629,11 @@ async function handleConnectBedrock(
       provider.byokProvider.providerType,
       provider.byokProvider.providerName,
       method === "iam" ? parsed.secretKey : "",
-      method === "iam" ? parsed.accessKey : undefined,
-      parsed.region,
-      method === "profile" ? parsed.profile : undefined,
+      {
+        accessKey: method === "iam" ? parsed.accessKey : undefined,
+        region: parsed.region,
+        profile: method === "profile" ? parsed.profile : undefined,
+      },
     );
 
     updateCommandResult(
@@ -512,6 +702,11 @@ export async function handleConnect(
   }
 
   if (isConnectApiKeyProvider(provider)) {
+    if (provider.canonical === "custom") {
+      await handleConnectCustomProvider(ctx, msg, provider, parts.slice(2));
+      return;
+    }
+
     const apiKey = parts.slice(2).join("");
     if (!apiKey) {
       if (isConnectZaiBaseProvider(provider)) {
@@ -610,7 +805,16 @@ async function handleDisconnectByokProvider(
   msg: string,
   provider: ResolvedConnectProvider,
 ): Promise<void> {
-  const existing = await getProviderByName(provider.byokProvider.providerName);
+  const existing =
+    provider.canonical === "custom"
+      ? ((
+          await Promise.all(
+            CUSTOM_PROVIDER_NAMES.map((providerName) =>
+              getProviderByName(providerName),
+            ),
+          )
+        ).find(Boolean) ?? null)
+      : await getProviderByName(provider.byokProvider.providerName);
   if (!existing) {
     addCommandResult(
       ctx.buffersRef,
@@ -633,14 +837,24 @@ async function handleDisconnectByokProvider(
 
   ctx.setCommandRunning(true);
   try {
-    await removeProviderByName(provider.byokProvider.providerName);
+    if (provider.canonical === "custom") {
+      await Promise.all(
+        CUSTOM_PROVIDER_NAMES.map((providerName) =>
+          removeProviderByName(providerName),
+        ),
+      );
+    } else {
+      await removeProviderByName(provider.byokProvider.providerName);
+    }
     updateCommandResult(
       ctx.buffersRef,
       ctx.refreshDerived,
       cmdId,
       msg,
-      `✓ Disconnected from ${provider.byokProvider.displayName}.\n\n` +
-        `Provider '${provider.byokProvider.providerName}' removed from Letta.`,
+      provider.canonical === "custom"
+        ? `✓ Disconnected from ${provider.byokProvider.displayName}.\n\nCustom providers removed from Letta.`
+        : `✓ Disconnected from ${provider.byokProvider.displayName}.\n\n` +
+            `Provider '${provider.byokProvider.providerName}' removed from Letta.`,
       true,
       "finished",
     );

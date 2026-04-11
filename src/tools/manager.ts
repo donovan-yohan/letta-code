@@ -13,6 +13,7 @@ import {
   permissionMode as globalPermissionMode,
   type PermissionMode,
 } from "../permissions/mode";
+import { CUSTOM_OPENAI_PROVIDER_NAME } from "../providers/byok-providers";
 import { OPENAI_CODEX_PROVIDER_NAME } from "../providers/openai-codex-provider";
 import { telemetry } from "../telemetry";
 import { debugLog } from "../utils/debug";
@@ -1130,35 +1131,33 @@ export async function loadTools(
 }
 
 export function isOpenAIModel(modelIdentifier: string): boolean {
+  const openAIPrefixes = [
+    "openai/",
+    `${OPENAI_CODEX_PROVIDER_NAME}/`,
+    "chatgpt_oauth/",
+    "lc-openai/",
+    "lc-zai/",
+    "lc-zai-coding/",
+    "lc-openrouter/",
+    `${CUSTOM_OPENAI_PROVIDER_NAME}/`,
+  ];
   const info = getModelInfo(modelIdentifier);
   if (info?.handle && typeof info.handle === "string") {
-    return (
-      info.handle.startsWith("openai/") ||
-      info.handle.startsWith(`${OPENAI_CODEX_PROVIDER_NAME}/`) ||
-      info.handle.startsWith("chatgpt_oauth/")
-    );
+    return openAIPrefixes.some((prefix) => info.handle.startsWith(prefix));
   }
   // Fallback: treat raw handle-style identifiers as OpenAI for openai/*
   // and ChatGPT OAuth Codex provider handles.
-  return (
-    modelIdentifier.startsWith("openai/") ||
-    modelIdentifier.startsWith(`${OPENAI_CODEX_PROVIDER_NAME}/`) ||
-    modelIdentifier.startsWith("chatgpt_oauth/")
-  );
+  return openAIPrefixes.some((prefix) => modelIdentifier.startsWith(prefix));
 }
 
 export function isGeminiModel(modelIdentifier: string): boolean {
+  const geminiPrefixes = ["google/", "google_ai/", "lc-gemini/"];
   const info = getModelInfo(modelIdentifier);
   if (info?.handle && typeof info.handle === "string") {
-    return (
-      info.handle.startsWith("google/") || info.handle.startsWith("google_ai/")
-    );
+    return geminiPrefixes.some((prefix) => info.handle.startsWith(prefix));
   }
   // Fallback: treat raw handle-style identifiers as Gemini
-  return (
-    modelIdentifier.startsWith("google/") ||
-    modelIdentifier.startsWith("google_ai/")
-  );
+  return geminiPrefixes.some((prefix) => modelIdentifier.startsWith(prefix));
 }
 
 /**

@@ -24,9 +24,12 @@ describe("connect provider normalization", () => {
   test("resolves standard api-key providers", () => {
     const anthropic = resolveConnectProvider("anthropic");
     const openrouter = resolveConnectProvider("openrouter");
+    const custom = resolveConnectProvider("custom");
 
-    if (!anthropic || !openrouter) {
-      throw new Error("Expected anthropic and openrouter providers to resolve");
+    if (!anthropic || !openrouter || !custom) {
+      throw new Error(
+        "Expected anthropic, openrouter, and custom providers to resolve",
+      );
     }
 
     expect(anthropic?.canonical).toBe("anthropic");
@@ -34,6 +37,9 @@ describe("connect provider normalization", () => {
 
     expect(openrouter?.canonical).toBe("openrouter");
     expect(isConnectApiKeyProvider(openrouter)).toBe(true);
+
+    expect(custom?.canonical).toBe("custom");
+    expect(isConnectApiKeyProvider(custom)).toBe(true);
   });
 
   test("resolves bedrock as non-api-key provider", () => {

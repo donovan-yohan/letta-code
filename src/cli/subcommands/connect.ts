@@ -4,6 +4,10 @@ import { parseArgs } from "node:util";
 import {
   checkProviderApiKey,
   createOrUpdateProvider,
+  getCustomProviderConfig,
+  isValidCustomProviderBaseUrl,
+  type ProviderRequestOptions,
+  parseCustomProviderModels,
 } from "../../providers/byok-providers";
 import { settingsManager } from "../../settings-manager";
 import { getErrorMessage } from "../../utils/error";
@@ -25,7 +29,10 @@ import {
 const CONNECT_OPTIONS = {
   help: { type: "boolean", short: "h" },
   "api-key": { type: "string" },
+  "api-shape": { type: "string" },
+  "base-url": { type: "string" },
   method: { type: "string" },
+  models: { type: "string" },
   "access-key": { type: "string" },
   "secret-key": { type: "string" },
   region: { type: "string" },
@@ -41,17 +48,13 @@ interface ConnectSubcommandDeps {
   checkProviderApiKey: (
     providerType: string,
     apiKey: string,
-    accessKey?: string,
-    region?: string,
-    profile?: string,
+    options?: ProviderRequestOptions,
   ) => Promise<void>;
   createOrUpdateProvider: (
     providerType: string,
     providerName: string,
     apiKey: string,
-    accessKey?: string,
-    region?: string,
-    profile?: string,
+    options?: ProviderRequestOptions,
   ) => Promise<unknown>;
   isChatGPTOAuthConnected: () => Promise<boolean>;
   runChatGPTOAuthConnectFlow: (
@@ -107,6 +110,16 @@ function formatBedrockUsage(): string {
     "",
     "Profile method:",
     "  --method profile --profile <name> --region <region>",
+  ].join("\n");
+}
+
+function formatCustomUsage(): string {
+  return [
+    "Usage: letta connect custom --api-shape <anthropic-like|openai-like> --base-url <url> --api-key <key> --models <comma,separated,models>",
+    "",
+    "Examples:",
+    "  letta connect custom --api-shape openai-like --base-url https://api.example.com --api-key sk-... --models gpt-4.1,gpt-4o-mini",
+    "  letta connect custom --api-shape anthropic-like --base-url https://api.example.com --api-key sk-ant-... --models claude-sonnet-4,claude-haiku-4",
   ].join("\n");
 }
 
@@ -239,9 +252,11 @@ export async function runConnectSubcommand(
       await io.checkProviderApiKey(
         provider.byokProvider.providerType,
         method === "iam" ? secretKey : "",
-        method === "iam" ? accessKey : undefined,
-        region,
-        method === "profile" ? profile : undefined,
+        {
+          accessKey: method === "iam" ? accessKey : undefined,
+          region,
+          profile: method === "profile" ? profile : undefined,
+        },
       );
 
       io.stdout("Saving provider...");
@@ -249,9 +264,11 @@ export async function runConnectSubcommand(
         provider.byokProvider.providerType,
         provider.byokProvider.providerName,
         method === "iam" ? secretKey : "",
-        method === "iam" ? accessKey : undefined,
-        region,
-        method === "profile" ? profile : undefined,
+        {
+          accessKey: method === "iam" ? accessKey : undefined,
+          region,
+          profile: method === "profile" ? profile : undefined,
+        },
       );
 
       io.stdout(
@@ -265,6 +282,77 @@ export async function runConnectSubcommand(
   }
 
   if (isConnectApiKeyProvider(provider)) {
+    if (provider.canonical === "custom") {
+      const apiShape = readStringOption(parsed.values["api-shape"]);
+      const baseUrl = readStringOption(parsed.values["base-url"]);
+      const apiKey = readStringOption(parsed.values["api-key"]);
+      const modelsInput = readStringOption(parsed.values.models);
+
+      if (apiShape !== "anthropic-like" && apiShape !== "openai-like") {
+        io.stderr(
+          "Custom provider requires --api-shape <anthropic-like|openai-like>.",
+        );
+        io.stdout(formatCustomUsage());
+        return 1;
+      }
+
+      if (!baseUrl || !isValidCustomProviderBaseUrl(baseUrl)) {
+        io.stderr(
+          "Custom provider requires a valid --base-url without path, query, or fragment.",
+        );
+        io.stdout(formatCustomUsage());
+        return 1;
+      }
+
+      if (!apiKey) {
+        io.stderr("Custom provider requires --api-key.");
+        io.stdout(formatCustomUsage());
+        return 1;
+      }
+
+      const models = parseCustomProviderModels(modelsInput ?? "");
+      if (models.length === 0) {
+        io.stderr(
+          "Custom provider requires --models with at least one comma-separated model name.",
+        );
+        io.stdout(formatCustomUsage());
+        return 1;
+      }
+
+      const customProvider = getCustomProviderConfig(apiShape);
+
+      try {
+        io.stdout(`Validating ${provider.byokProvider.displayName} API key...`);
+        await io.checkProviderApiKey(customProvider.providerType, apiKey, {
+          apiShape,
+          baseUrl,
+          models,
+        });
+
+        io.stdout("Saving provider...");
+        await io.createOrUpdateProvider(
+          customProvider.providerType,
+          customProvider.providerName,
+          apiKey,
+          {
+            apiShape,
+            baseUrl,
+            models,
+          },
+        );
+
+        io.stdout(
+          `Connected ${provider.byokProvider.displayName} (${customProvider.providerName}).`,
+        );
+        return 0;
+      } catch (error) {
+        io.stderr(
+          `Failed to connect ${provider.byokProvider.displayName}: ${getErrorMessage(error)}`,
+        );
+        return 1;
+      }
+    }
+
     let apiKey =
       readStringOption(parsed.values["api-key"]) ?? restPositionals[0] ?? "";
     if (!apiKey && isConnectZaiBaseProvider(provider)) {

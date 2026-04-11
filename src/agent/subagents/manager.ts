@@ -24,6 +24,10 @@ import { cliPermissions } from "../../permissions/cli";
 import { resolveAllowedMemoryRoots } from "../../permissions/memoryScope";
 import { permissionMode } from "../../permissions/mode";
 import { sessionPermissions } from "../../permissions/session";
+import {
+  CUSTOM_ANTHROPIC_PROVIDER_NAME,
+  CUSTOM_OPENAI_PROVIDER_NAME,
+} from "../../providers/byok-providers";
 import { settingsManager } from "../../settings-manager";
 import { resolveLettaInvocation } from "../../tools/impl/shellEnv";
 import { getErrorMessage } from "../../utils/error";
@@ -214,10 +218,13 @@ const BYOK_PROVIDER_TO_BASE: Record<string, string> = {
   "lc-anthropic": "anthropic",
   "lc-openai": "openai",
   "lc-zai": "zai",
+  "lc-zai-coding": "zai",
   "lc-gemini": "google_ai",
   "lc-openrouter": "openrouter",
   "lc-minimax": "minimax",
   "lc-bedrock": "bedrock",
+  [CUSTOM_OPENAI_PROVIDER_NAME]: "openai",
+  [CUSTOM_ANTHROPIC_PROVIDER_NAME]: "anthropic",
   "chatgpt-plus-pro": "chatgpt-plus-pro",
 };
 

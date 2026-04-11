@@ -246,6 +246,8 @@ describe("resolveSubagentModel", () => {
     const cases = [
       { parentProvider: "lc-anthropic", baseProvider: "anthropic" },
       { parentProvider: "lc-openai", baseProvider: "openai" },
+      { parentProvider: "lc-custom-anthropic", baseProvider: "anthropic" },
+      { parentProvider: "lc-custom-openai", baseProvider: "openai" },
       { parentProvider: "lc-zai", baseProvider: "zai" },
       { parentProvider: "lc-gemini", baseProvider: "google_ai" },
       { parentProvider: "lc-openrouter", baseProvider: "openrouter" },

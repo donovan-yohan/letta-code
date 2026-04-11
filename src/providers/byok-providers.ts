@@ -15,13 +15,34 @@ export interface ProviderField {
   secret?: boolean; // If true, mask input like a password
 }
 
+export type CustomProviderApiShape = "anthropic-like" | "openai-like";
+
+export interface ProviderRequestOptions {
+  accessKey?: string;
+  region?: string;
+  profile?: string;
+  baseUrl?: string;
+  models?: string[];
+  apiShape?: CustomProviderApiShape;
+}
+
 // Auth method definition for providers with multiple auth options
 export interface AuthMethod {
   id: string;
   label: string;
   description: string;
   fields: ProviderField[];
+  apiShape?: CustomProviderApiShape;
 }
+
+export const CUSTOM_OPENAI_PROVIDER_TYPE = "openai_like";
+export const CUSTOM_ANTHROPIC_PROVIDER_TYPE = "anthropic_like";
+export const CUSTOM_OPENAI_PROVIDER_NAME = "lc-custom-openai";
+export const CUSTOM_ANTHROPIC_PROVIDER_NAME = "lc-custom-anthropic";
+export const CUSTOM_PROVIDER_NAMES = [
+  CUSTOM_OPENAI_PROVIDER_NAME,
+  CUSTOM_ANTHROPIC_PROVIDER_NAME,
+] as const;
 
 // Provider configuration for the /connect UI
 export const BYOK_PROVIDERS = [
@@ -114,6 +135,53 @@ export const BYOK_PROVIDERS = [
       },
     ] as AuthMethod[],
   },
+  {
+    id: "custom",
+    displayName: "Custom provider",
+    description: "Connect an Anthropic- or OpenAI-compatible provider",
+    providerType: CUSTOM_OPENAI_PROVIDER_TYPE,
+    providerName: CUSTOM_OPENAI_PROVIDER_NAME,
+    authMethods: [
+      {
+        id: "openai-like",
+        label: "OpenAI-like",
+        description: "Uses the OpenAI-compatible chat completions API shape",
+        apiShape: "openai-like",
+        fields: [
+          {
+            key: "baseUrl",
+            label: "Base URL",
+            placeholder: "https://api.example.com",
+          },
+          { key: "apiKey", label: "API Key", secret: true },
+          {
+            key: "models",
+            label: "Model Names",
+            placeholder: "model-a,model-b",
+          },
+        ],
+      },
+      {
+        id: "anthropic-like",
+        label: "Anthropic-like",
+        description: "Uses the Anthropic-compatible messages API shape",
+        apiShape: "anthropic-like",
+        fields: [
+          {
+            key: "baseUrl",
+            label: "Base URL",
+            placeholder: "https://api.example.com",
+          },
+          { key: "apiKey", label: "API Key", secret: true },
+          {
+            key: "models",
+            label: "Model Names",
+            placeholder: "model-a,model-b",
+          },
+        ],
+      },
+    ] as AuthMethod[],
+  },
 ] as const;
 
 export type ByokProviderId = (typeof BYOK_PROVIDERS)[number]["id"];
@@ -135,6 +203,8 @@ export const PROVIDER_TYPE_TO_BASE_PROVIDER: Record<string, string> = {
   chatgpt_oauth: "chatgpt-plus-pro",
   anthropic: "anthropic",
   openai: "openai",
+  [CUSTOM_OPENAI_PROVIDER_TYPE]: "openai",
+  [CUSTOM_ANTHROPIC_PROVIDER_TYPE]: "anthropic",
   zai: "zai",
   zai_coding: "zai",
   google_ai: "google_ai",
@@ -164,6 +234,18 @@ export function buildByokProviderAliases(
     if (base) {
       aliases[bp.providerName] = base;
     }
+  }
+
+  const customOpenAIBase =
+    PROVIDER_TYPE_TO_BASE_PROVIDER[CUSTOM_OPENAI_PROVIDER_TYPE];
+  if (customOpenAIBase) {
+    aliases[CUSTOM_OPENAI_PROVIDER_NAME] = customOpenAIBase;
+  }
+
+  const customAnthropicBase =
+    PROVIDER_TYPE_TO_BASE_PROVIDER[CUSTOM_ANTHROPIC_PROVIDER_TYPE];
+  if (customAnthropicBase) {
+    aliases[CUSTOM_ANTHROPIC_PROVIDER_NAME] = customAnthropicBase;
   }
 
   // Layer on connected providers (supports custom names like "openai-sarah")
@@ -208,6 +290,44 @@ export interface ProviderResponse {
   base_url?: string;
   access_key?: string;
   region?: string;
+}
+
+export function getCustomProviderConfig(apiShape: CustomProviderApiShape): {
+  providerType: string;
+  providerName: string;
+} {
+  return apiShape === "anthropic-like"
+    ? {
+        providerType: CUSTOM_ANTHROPIC_PROVIDER_TYPE,
+        providerName: CUSTOM_ANTHROPIC_PROVIDER_NAME,
+      }
+    : {
+        providerType: CUSTOM_OPENAI_PROVIDER_TYPE,
+        providerName: CUSTOM_OPENAI_PROVIDER_NAME,
+      };
+}
+
+export function parseCustomProviderModels(input: string): string[] {
+  return input
+    .split(",")
+    .map((model) => model.trim())
+    .filter(Boolean);
+}
+
+export function isValidCustomProviderBaseUrl(input: string): boolean {
+  try {
+    const url = new URL(input);
+    return (
+      (url.protocol === "http:" || url.protocol === "https:") &&
+      url.username === "" &&
+      url.password === "" &&
+      (url.pathname === "" || url.pathname === "/") &&
+      !url.search &&
+      !url.hash
+    );
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -309,16 +429,17 @@ export async function getProviderByName(
 export async function checkProviderApiKey(
   providerType: string,
   apiKey: string,
-  accessKey?: string,
-  region?: string,
-  profile?: string,
+  options: ProviderRequestOptions = {},
 ): Promise<void> {
   await providersRequest<{ message: string }>("POST", "/v1/providers/check", {
     provider_type: providerType,
     api_key: apiKey,
-    ...(accessKey && { access_key: accessKey }),
-    ...(region && { region }),
-    ...(profile && { profile }),
+    ...(options.accessKey && { access_key: options.accessKey }),
+    ...(options.region && { region: options.region }),
+    ...(options.profile && { profile: options.profile }),
+    ...(options.baseUrl && { base_url: options.baseUrl }),
+    ...(options.models && { models: options.models }),
+    ...(options.apiShape && { api_shape: options.apiShape }),
   });
 }
 
@@ -329,17 +450,18 @@ export async function createProvider(
   providerType: string,
   providerName: string,
   apiKey: string,
-  accessKey?: string,
-  region?: string,
-  profile?: string,
+  options: ProviderRequestOptions = {},
 ): Promise<ProviderResponse> {
   return providersRequest<ProviderResponse>("POST", "/v1/providers", {
     name: providerName,
     provider_type: providerType,
     api_key: apiKey,
-    ...(accessKey && { access_key: accessKey }),
-    ...(region && { region }),
-    ...(profile && { profile }),
+    ...(options.accessKey && { access_key: options.accessKey }),
+    ...(options.region && { region: options.region }),
+    ...(options.profile && { profile: options.profile }),
+    ...(options.baseUrl && { base_url: options.baseUrl }),
+    ...(options.models && { models: options.models }),
+    ...(options.apiShape && { api_shape: options.apiShape }),
   });
 }
 
@@ -349,18 +471,19 @@ export async function createProvider(
 export async function updateProvider(
   providerId: string,
   apiKey: string,
-  accessKey?: string,
-  region?: string,
-  profile?: string,
+  options: ProviderRequestOptions = {},
 ): Promise<ProviderResponse> {
   return providersRequest<ProviderResponse>(
     "PATCH",
     `/v1/providers/${providerId}`,
     {
       api_key: apiKey,
-      ...(accessKey && { access_key: accessKey }),
-      ...(region && { region }),
-      ...(profile && { profile }),
+      ...(options.accessKey && { access_key: options.accessKey }),
+      ...(options.region && { region: options.region }),
+      ...(options.profile && { profile: options.profile }),
+      ...(options.baseUrl && { base_url: options.baseUrl }),
+      ...(options.models && { models: options.models }),
+      ...(options.apiShape && { api_shape: options.apiShape }),
     },
   );
 }
@@ -380,24 +503,15 @@ export async function createOrUpdateProvider(
   providerType: string,
   providerName: string,
   apiKey: string,
-  accessKey?: string,
-  region?: string,
-  profile?: string,
+  options: ProviderRequestOptions = {},
 ): Promise<ProviderResponse> {
   const existing = await getProviderByName(providerName);
 
   if (existing) {
-    return updateProvider(existing.id, apiKey, accessKey, region, profile);
+    return updateProvider(existing.id, apiKey, options);
   }
 
-  return createProvider(
-    providerType,
-    providerName,
-    apiKey,
-    accessKey,
-    region,
-    profile,
-  );
+  return createProvider(providerType, providerName, apiKey, options);
 }
 
 /**

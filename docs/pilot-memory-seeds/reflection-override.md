@@ -49,6 +49,14 @@ Read the current memory files before updating them. Then:
 2. Update `system/codebase.md` — add new knowledge, update existing entries
 3. Create or update `system/patterns.md` if process-level patterns emerged
 
+## Commit and Push
+
+After updating memory files, you must persist the changes:
+```bash
+cd "$MEMORY_DIR" && git add system/*.md && git commit -m "consolidation: update pilot memory" && git push
+```
+Without this step, consolidation updates remain only in the local worktree and won't survive to future sessions.
+
 ## Guidelines
 
 - **Generalize, don't memorize.** One sentence beats a paragraph if meaning survives.

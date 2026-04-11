@@ -18,7 +18,8 @@ Steps:
 1. Ensure memfs is enabled for the pilot agent (reflection requires memfs)
 2. The reflection subagent already has `permissionMode: memory` and tools to read/write memory
 3. Customize the reflection prompt by overriding the built-in `reflection.md` subagent config in `.letta/agents/reflection.md` with the consolidation prompt content
-4. Reflection will auto-launch after configured turn counts or compaction events
+4. The override prompt must include a commit/push step so consolidation changes persist to the memfs remote — do not rely on the built-in reflection persistence section since the override replaces the entire prompt
+5. Reflection will auto-launch after configured turn counts or compaction events
 
 ### Option B: Manual `/consolidate` command
 
@@ -45,10 +46,10 @@ The fallback is Option B (manual skill invocation) if memfs is not enabled or re
 ## Verifying Consolidation Works
 
 After a session:
-1. Check `memory/system/decomposition.md` for new observations
-2. Check `memory/system/codebase.md` for new codebase knowledge
+1. Check `system/decomposition.md` for new observations
+2. Check `system/codebase.md` for new codebase knowledge
 3. Verify observations are generalizable, not session-specific narratives
-4. Compare memory state before and after — does it grow in useful density, not just size?
+4. Compare memory state before and after (paths are relative to `$MEMORY_DIR`, e.g. `system/decomposition.md`) — does it grow in useful density, not just size?
 
 ## What Success Looks Like
 

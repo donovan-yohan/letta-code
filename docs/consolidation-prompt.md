@@ -82,3 +82,11 @@ Update the following memory files:
 - Don't write session narratives — write distilled, actionable knowledge
 - Don't over-weight a single session's experience — look for patterns, not one-off events
 - Don't update memory files you haven't actually read — check what's already there first
+
+## Finalize and Persist
+
+- Review the diff for the memory files you changed
+- Commit the memfs git repo with a concise message describing the consolidation update
+- Push the memfs git repo so the memory changes persist for future sessions
+
+Without this step, consolidation updates remain only in the local worktree and won't survive to the next session.

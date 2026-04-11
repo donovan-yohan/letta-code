@@ -237,6 +237,21 @@ function parseFlagArgs(args: string[]): {
     if (!token.startsWith("--")) {
       return { values, error: `Unexpected argument: ${token}` };
     }
+
+    const eqIndex = token.indexOf("=");
+    if (eqIndex !== -1) {
+      const key = token.slice(2, eqIndex);
+      const value = token.slice(eqIndex + 1);
+      if (!key || !value) {
+        return {
+          values,
+          error: `Missing value for --${key || token.slice(2)}`,
+        };
+      }
+      values[key] = value;
+      continue;
+    }
+
     const key = token.slice(2);
     const value = args[i + 1];
     if (!value || value.startsWith("--")) {
@@ -836,8 +851,10 @@ async function handleDisconnectByokProvider(
       ctx.refreshDerived,
       cmdId,
       msg,
-      `✓ Disconnected from ${provider.byokProvider.displayName}.\n\n` +
-        `Provider '${provider.byokProvider.providerName}' removed from Letta.`,
+      provider.canonical === "custom"
+        ? `✓ Disconnected from ${provider.byokProvider.displayName}.\n\nCustom providers removed from Letta.`
+        : `✓ Disconnected from ${provider.byokProvider.displayName}.\n\n` +
+            `Provider '${provider.byokProvider.providerName}' removed from Letta.`,
       true,
       "finished",
     );

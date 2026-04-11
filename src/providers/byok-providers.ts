@@ -32,8 +32,6 @@ export interface AuthMethod {
   label: string;
   description: string;
   fields: ProviderField[];
-  providerTypeOverride?: string;
-  providerNameOverride?: string;
   apiShape?: CustomProviderApiShape;
 }
 
@@ -148,8 +146,6 @@ export const BYOK_PROVIDERS = [
         id: "openai-like",
         label: "OpenAI-like",
         description: "Uses the OpenAI-compatible chat completions API shape",
-        providerTypeOverride: CUSTOM_OPENAI_PROVIDER_TYPE,
-        providerNameOverride: CUSTOM_OPENAI_PROVIDER_NAME,
         apiShape: "openai-like",
         fields: [
           {
@@ -169,8 +165,6 @@ export const BYOK_PROVIDERS = [
         id: "anthropic-like",
         label: "Anthropic-like",
         description: "Uses the Anthropic-compatible messages API shape",
-        providerTypeOverride: CUSTOM_ANTHROPIC_PROVIDER_TYPE,
-        providerNameOverride: CUSTOM_ANTHROPIC_PROVIDER_NAME,
         apiShape: "anthropic-like",
         fields: [
           {
@@ -240,6 +234,18 @@ export function buildByokProviderAliases(
     if (base) {
       aliases[bp.providerName] = base;
     }
+  }
+
+  const customOpenAIBase =
+    PROVIDER_TYPE_TO_BASE_PROVIDER[CUSTOM_OPENAI_PROVIDER_TYPE];
+  if (customOpenAIBase) {
+    aliases[CUSTOM_OPENAI_PROVIDER_NAME] = customOpenAIBase;
+  }
+
+  const customAnthropicBase =
+    PROVIDER_TYPE_TO_BASE_PROVIDER[CUSTOM_ANTHROPIC_PROVIDER_TYPE];
+  if (customAnthropicBase) {
+    aliases[CUSTOM_ANTHROPIC_PROVIDER_NAME] = customAnthropicBase;
   }
 
   // Layer on connected providers (supports custom names like "openai-sarah")
@@ -313,6 +319,8 @@ export function isValidCustomProviderBaseUrl(input: string): boolean {
     const url = new URL(input);
     return (
       (url.protocol === "http:" || url.protocol === "https:") &&
+      url.username === "" &&
+      url.password === "" &&
       (url.pathname === "" || url.pathname === "/") &&
       !url.search &&
       !url.hash

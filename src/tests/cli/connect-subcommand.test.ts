@@ -1,5 +1,9 @@
 import { describe, expect, mock, test } from "bun:test";
 import { runConnectSubcommand } from "../../cli/subcommands/connect";
+import {
+  buildByokProviderAliases,
+  isValidCustomProviderBaseUrl,
+} from "../../providers/byok-providers";
 
 function createIoDeps() {
   const stdout: string[] = [];
@@ -141,5 +145,60 @@ describe("connect subcommand", () => {
         models: ["gpt-4.1", "gpt-4o-mini"],
       },
     );
+  });
+
+  test("connects custom anthropic-like provider", async () => {
+    const { deps } = createIoDeps();
+
+    const exitCode = await runConnectSubcommand(
+      [
+        "custom",
+        "--api-shape",
+        "anthropic-like",
+        "--base-url",
+        "https://api.example.com",
+        "--api-key",
+        "sk-custom-ant-123",
+        "--models",
+        "claude-sonnet-4, claude-haiku-4",
+      ],
+      deps,
+    );
+
+    expect(exitCode).toBe(0);
+    expect(deps.checkProviderApiKey).toHaveBeenCalledWith(
+      "anthropic_like",
+      "sk-custom-ant-123",
+      {
+        apiShape: "anthropic-like",
+        baseUrl: "https://api.example.com",
+        models: ["claude-sonnet-4", "claude-haiku-4"],
+      },
+    );
+    expect(deps.createOrUpdateProvider).toHaveBeenCalledWith(
+      "anthropic_like",
+      "lc-custom-anthropic",
+      "sk-custom-ant-123",
+      {
+        apiShape: "anthropic-like",
+        baseUrl: "https://api.example.com",
+        models: ["claude-sonnet-4", "claude-haiku-4"],
+      },
+    );
+  });
+});
+
+describe("custom provider helpers", () => {
+  test("rejects custom base URLs with embedded credentials", () => {
+    expect(isValidCustomProviderBaseUrl("https://user:pass@example.com")).toBe(
+      false,
+    );
+  });
+
+  test("seeds aliases for both built-in custom provider variants", () => {
+    const aliases = buildByokProviderAliases([]);
+
+    expect(aliases["lc-custom-openai"]).toBe("openai");
+    expect(aliases["lc-custom-anthropic"]).toBe("anthropic");
   });
 });

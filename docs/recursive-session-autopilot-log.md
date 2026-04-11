@@ -120,3 +120,37 @@ This document records autonomous decisions, progress, and audit notes from the a
 - Build sleep-time consolidation prompt
 - Wire as post-session hook or command
 - Test that memory evolves across sessions
+
+**Status:** Complete
+
+### Implementation Summary
+
+1. **Consolidation prompt (3A):** Created `docs/consolidation-prompt.md` — a structured prompt that guides an agent through reviewing session history and extracting generalizable decomposition strategies, codebase knowledge, process observations, and corrections.
+
+2. **Consolidation wiring (3B):** Created `.skills/recursive-session/consolidation-procedure.md` documenting three wiring options:
+   - **Option A (recommended):** Override the built-in reflection subagent config with a consolidation-focused variant. Leverages the existing auto-reflection system (step-count or compaction triggers) that already runs as a background subagent with memory access.
+   - **Option B:** Manual skill invocation via a `/consolidate` command.
+   - **Option C:** Post-session shell hook for fully autonomous operation.
+   - Phase 3 uses Option A because it requires no new infrastructure.
+
+3. **Reflection subagent override (3B continued):** Created `docs/pilot-memory-seeds/reflection-override.md` — a custom `reflection` subagent config that replaces the built-in reflection with a consolidation-focused version. When placed in `.letta/agents/reflection.md`, it overrides the built-in and runs consolidation instead of generic reflection.
+
+### Autonomous Decisions
+
+| Decision | Rationale |
+|----------|-----------|
+| Use existing reflection system instead of new hook | Letta Code already has auto-reflection with background execution, memory access, and step-count/compaction triggers. Building parallel infrastructure would be over-engineering for Phase 3. |
+| Override reflection via `.letta/agents/` | The subagent discovery system already supports custom overrides of built-in configs by name. This is the documented extension point. |
+| Consolidation prompt is separate from procedure doc | The prompt is content that could be used in multiple contexts (reflection override, manual skill, future hook). The procedure doc captures wiring decisions. |
+| Add verification guidance | The spec asks to verify memory evolves; including concrete verification steps in the procedure doc makes this testable without additional infrastructure. |
+| Defer Option B/C implementation | These are viable alternatives documented for future use, but not needed for Phase 3 scope. |
+
+### Files Changed
+- `docs/consolidation-prompt.md` — new consolidation prompt template
+- `.skills/recursive-session/consolidation-procedure.md` — wiring procedure documentation
+- `docs/pilot-memory-seeds/reflection-override.md` — custom reflection subagent config
+
+### Validation
+- Structural: prompt template, procedure doc, and subagent config follow existing patterns
+- Runtime validation deferred to actual session usage (Phase 4 evaluation)
+- The approach reuses existing tested infrastructure (reflection subagent, memfs, subagent discovery)

@@ -27,6 +27,7 @@ Then decide:
 3. Does any subtask itself need decomposition? → **Recursive**: spawn a sub-session with `Task` that itself has `Task` access and can further decompose
 
 ## Decomposition Patterns
+**Note on "flat" vs recursive:** `general-purpose` has `Task` access, so technically any delegated sub-session *can* recurse. "Flat delegate" means *you* have decided the subtask doesn't need further decomposition — make this clear in the prompt (e.g., "Complete this directly without spawning further sub-sessions"). "Recursive" means you're explicitly granting decomposition authority to the child.
 
 ### By Package/Module
 Split cross-package work into one sub-session per package. Each sub-session gets the package context + the interface contract.

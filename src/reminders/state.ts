@@ -25,6 +25,7 @@ export interface SharedReminderState {
   hasSentAgentInfo: boolean;
   hasSentSessionContext: boolean;
   hasSentSecretsInfo: boolean;
+  hasSentRuntimeEnvironment?: boolean;
   lastNotifiedPermissionMode: PermissionMode | null;
   turnCount: number;
   pendingReflectionTrigger: boolean;

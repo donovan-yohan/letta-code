@@ -52,6 +52,8 @@ interface TaskArgs {
   run_in_background?: boolean; // Run the task in background
   max_turns?: number; // Maximum number of agentic turns
   budget_tokens?: number; // Advisory token budget for the spawned subtree
+  owned_files?: string[]; // Files this subtask intends to modify (for integration synthesis)
+  acceptance_criteria?: string[]; // Structured done criteria (for post-completion verification)
   toolCallId?: string; // Injected by executeTool for linking subagent to parent tool call
   signal?: AbortSignal; // Injected by executeTool for interruption handling
   parentScope?: { agentId: string; conversationId: string }; // Injected by executeTool for notification routing
@@ -119,6 +121,8 @@ export interface SpawnBackgroundSubagentTaskArgs {
    * Production callers should not provide this.
    */
   deps?: Partial<SpawnBackgroundSubagentTaskDeps>;
+  /** Decomposition metadata for integration synthesis. */
+  decomposition?: { owned_files?: string[]; acceptance_criteria?: string[] };
 }
 
 export interface SpawnBackgroundSubagentTaskResult {
@@ -207,6 +211,7 @@ function buildTaskResultHeader(
   result?: Pick<TaskRunResult, "agentId" | "conversationId">,
   status?: "success" | "error",
   metadata?: TaskExecutionMetadata,
+  decomposition?: { owned_files?: string[]; acceptance_criteria?: string[] },
 ): string {
   return [
     `subagent_type=${subagentType}`,
@@ -219,6 +224,14 @@ function buildTaskResultHeader(
     ...formatTaskMetadataHeader(
       metadata ?? getTaskExecutionMetadata(undefined, process.env),
     ),
+    ...(decomposition?.owned_files?.length
+      ? [`owned_files=${decomposition.owned_files.join(",")}`]
+      : []),
+    ...(decomposition?.acceptance_criteria?.length
+      ? [
+          `acceptance_criteria=${JSON.stringify(decomposition.acceptance_criteria)}`,
+        ]
+      : []),
   ]
     .filter(Boolean)
     .join(" ");
@@ -342,6 +355,7 @@ export function spawnBackgroundSubagentTask(
     completionSummary,
     onComplete,
     deps,
+    decomposition,
   } = args;
   const shouldEmitCompletionNotification =
     emitCompletionNotification ?? !silentCompletion;
@@ -417,6 +431,7 @@ export function spawnBackgroundSubagentTask(
         result,
         result.success ? "success" : "error",
         metadata,
+        decomposition,
       );
       writeTaskTranscriptResult(outputFile, result, header);
       if (result.success) {
@@ -534,6 +549,7 @@ export function spawnBackgroundSubagentTask(
           },
           "error",
           metadata,
+          decomposition,
         );
         const defaultSummary = `Agent "${description}" failed`;
         const summary = await resolveCompletionSummary(
@@ -691,6 +707,12 @@ export async function task(args: TaskArgs): Promise<string> {
   const isBackground = args.run_in_background ?? config.background;
   const resolvedParentScope = resolveParentScope(args.parentScope);
 
+  // Capture decomposition metadata for integration synthesis
+  const decomposition = {
+    owned_files: args.owned_files,
+    acceptance_criteria: args.acceptance_criteria,
+  };
+
   // Handle background execution
   if (isBackground) {
     const { taskId, outputFile, subagentId } = spawnBackgroundSubagentTask({
@@ -705,6 +727,7 @@ export async function task(args: TaskArgs): Promise<string> {
       budgetTokens: taskMetadata.budgetTokens,
       forkedContext: config.fork,
       parentScope: resolvedParentScope,
+      decomposition,
     });
 
     await waitForBackgroundSubagentLink(subagentId, null, signal);
@@ -787,6 +810,7 @@ export async function task(args: TaskArgs): Promise<string> {
         failedResult,
         "error",
         taskMetadata,
+        decomposition,
       );
       writeTaskTranscriptResult(outputFile, failedResult, header);
       return `${header}\n\nError: ${errorMessage}\nOutput file: ${outputFile}`;
@@ -800,6 +824,7 @@ export async function task(args: TaskArgs): Promise<string> {
       result,
       "success",
       taskMetadata,
+      decomposition,
     );
 
     const fullOutput = `${header}\n\n${result.report}`;
@@ -827,6 +852,7 @@ export async function task(args: TaskArgs): Promise<string> {
       },
       "error",
       taskMetadata,
+      decomposition,
     );
     completeSubagent(subagentId, { success: false, error: errorMessage });
 

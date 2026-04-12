@@ -7,6 +7,7 @@ import {
   type ReflectionSettings,
   shouldFireStepCountTrigger,
 } from "../cli/helpers/memoryReminder";
+import { detectRuntimeMismatches } from "../cli/helpers/runtimeDetection";
 import {
   buildSessionContext,
   type SessionContextSource,
@@ -360,6 +361,46 @@ ${changeBlocks.join("\n\n")}
 ${SYSTEM_REMINDER_CLOSE}`;
 }
 
+async function buildRuntimeEnvironmentReminder(
+  context: SharedReminderContext,
+): Promise<string | null> {
+  if (context.state.hasSentRuntimeEnvironment) {
+    return null;
+  }
+
+  context.state.hasSentRuntimeEnvironment = true;
+
+  try {
+    const cwd =
+      context.workingDirectory ?? process.env.USER_CWD ?? process.cwd();
+    const mismatches = detectRuntimeMismatches(cwd);
+
+    if (mismatches.length === 0) {
+      return null;
+    }
+
+    const lines = mismatches.map((m) => {
+      const pinnedMajor = m.pinnedVersion.split(".")[0];
+      const activeMajor = m.activeVersion.split(".")[0];
+      return `- Project pins Node ${pinnedMajor} via ${m.pinnedFile}, but active runtime is Node ${activeMajor}.`;
+    });
+
+    const hasNativeModules = lines.length > 0;
+    const nativeWarning = hasNativeModules
+      ? "\n- This may cause native module ABI errors (e.g., better-sqlite3, esbuild)."
+      : "";
+    const actionHint = hasNativeModules
+      ? "\n- Consider activating the correct version: `nvm use` or equivalent."
+      : "";
+
+    return `${SYSTEM_REMINDER_OPEN}Detected runtime version mismatch:
+${lines.join("\n")}${nativeWarning}${actionHint}
+${SYSTEM_REMINDER_CLOSE}`;
+  } catch {
+    return null;
+  }
+}
+
 export const sharedReminderProviders: Record<
   SharedReminderId,
   SharedReminderProvider
@@ -373,6 +414,7 @@ export const sharedReminderProviders: Record<
   "reflection-compaction": buildReflectionCompactionReminder,
   "command-io": buildCommandIoReminder,
   "toolset-change": buildToolsetChangeReminder,
+  "runtime-environment": buildRuntimeEnvironmentReminder,
 };
 
 export function assertSharedReminderCoverage(): void {

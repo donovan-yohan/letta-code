@@ -33,6 +33,16 @@
     "conversation_id": {
       "type": "string",
       "description": "Resume from an existing conversation. Does NOT require agent_id (conversation IDs are unique and encode the agent)."
+    },
+    "owned_files": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Optional list of file paths this subtask intends to modify. Used for integration synthesis — when multiple subtasks run in parallel, the runtime can detect overlapping edits."
+    },
+    "acceptance_criteria": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Optional structured done criteria for this subtask. Used for post-completion synthesis to verify all requirements were met."
     }
   },
   "required": ["description", "prompt", "subagent_type"],

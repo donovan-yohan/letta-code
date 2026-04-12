@@ -18,25 +18,37 @@ import {
 import { MEMORY_BLOCK_LABELS, type MemoryBlockLabel } from "../memory";
 
 // Built-in subagent definitions (embedded at build time)
+import codeReviewerAgentMd from "./builtin/code-reviewer.md";
+import codeSimplifierAgentMd from "./builtin/code-simplifier.md";
+import commentAnalyzerAgentMd from "./builtin/comment-analyzer.md";
 import exploreAgentMd from "./builtin/explore.md";
 import forkAgentMd from "./builtin/fork.md";
 import generalPurposeAgentMd from "./builtin/general-purpose.md";
 import historyAnalyzerAgentMd from "./builtin/history-analyzer.md";
 import initAgentMd from "./builtin/init.md";
 import memoryAgentMd from "./builtin/memory.md";
+import prTestAnalyzerAgentMd from "./builtin/pr-test-analyzer.md";
 
 import recallAgentMd from "./builtin/recall.md";
 import reflectionAgentMd from "./builtin/reflection.md";
+import silentFailureHunterAgentMd from "./builtin/silent-failure-hunter.md";
+import typeDesignAnalyzerAgentMd from "./builtin/type-design-analyzer.md";
 
 const BUILTIN_SOURCES = [
+  codeReviewerAgentMd,
+  codeSimplifierAgentMd,
+  commentAnalyzerAgentMd,
   exploreAgentMd,
   forkAgentMd,
   generalPurposeAgentMd,
   historyAnalyzerAgentMd,
   initAgentMd,
   memoryAgentMd,
+  prTestAnalyzerAgentMd,
   recallAgentMd,
   reflectionAgentMd,
+  silentFailureHunterAgentMd,
+  typeDesignAnalyzerAgentMd,
 ];
 
 // Re-export for convenience

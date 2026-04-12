@@ -52,9 +52,10 @@ Default values for agent memory blocks. Loaded via `MEMORY_PROMPTS` in `promptAs
 | File | Used | Description |
 |------|------|-------------|
 | `persona.mdx` | Default persona for all new agents | Blank-slate "ready to be shaped" |
-| `persona_memo.mdx` | Overrides persona for the default Letta Code agent | Warm, curious collaborator personality |
+| `persona_memo.mdx` | Overrides persona for the default Pilot agent | Recursive orchestration and review-oriented default personality |
 | `persona_kawaii.mdx` | Not wired into any agent creation flow | Kawaii voice persona preset |
 | `human.mdx` | Default human block for all new agents | Placeholder for learning about the user |
+| `human_memo.mdx` | Overrides human block for the default Pilot agent | Learns the user's goals, workflow, and review/decomposition preferences |
 | `project.mdx` | Registered but not loaded into agents | Placeholder for codebase knowledge |
 | `style.mdx` | Registered but not loaded into agents | Placeholder for coding preferences |
 | `memory_filesystem.mdx` | Read-only block for memfs agents | Renders the memory directory tree in-context |

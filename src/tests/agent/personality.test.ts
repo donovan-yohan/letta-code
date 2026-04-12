@@ -46,6 +46,7 @@ describe("personality helpers", () => {
   test("resolvePersonalityId accepts public Letta Code alias", () => {
     expect(resolvePersonalityId("letta-code")).toBe("memo");
     expect(resolvePersonalityId("LettaCode")).toBe("memo");
+    expect(resolvePersonalityId("pilot")).toBe("memo");
     expect(resolvePersonalityId("memo")).toBe("memo");
   });
 

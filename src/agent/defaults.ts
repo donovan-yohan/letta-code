@@ -1,7 +1,7 @@
 /**
- * Default agents (Letta Code & Incognito) creation and management.
+ * Default agents (Pilot & Incognito) creation and management.
  *
- * Letta Code: Stateful agent with full memory - learns and grows with the user.
+ * Pilot: Stateful agent with full memory - learns and grows with the user.
  * Incognito: Stateless agent - fresh experience without accumulated memory.
  */
 
@@ -18,7 +18,7 @@ import { MEMORY_PROMPTS } from "./promptAssets";
 export const MEMO_TAG = "default:memo";
 export const INCOGNITO_TAG = "default:incognito";
 
-// Letta Code's default memory blocks - loaded from Memo-specific prompts.
+// Pilot's default memory blocks - loaded from memo personality prompts.
 const MEMO_PERSONA = parseMdxFrontmatter(
   MEMORY_PROMPTS["persona_memo.mdx"] ?? "",
 ).body;
@@ -27,7 +27,8 @@ const MEMO_HUMAN = parseMdxFrontmatter(
 ).body;
 
 // Agent descriptions shown in /agents selector
-const MEMO_DESCRIPTION = "The default Letta Code agent with persistent memory";
+const MEMO_DESCRIPTION =
+  "Default recursive coding agent with persistent memory, delegation, and review workflows";
 const INCOGNITO_DESCRIPTION =
   "A stateless coding agent without memory (incognito mode)";
 
@@ -36,7 +37,7 @@ const INCOGNITO_DESCRIPTION =
  */
 export const DEFAULT_AGENT_CONFIGS: Record<string, CreateAgentOptions> = {
   memo: {
-    name: "Letta Code",
+    name: "Pilot",
     description: MEMO_DESCRIPTION,
     // Uses default memory blocks and tools (full stateful config)
     // Override global blocks with Memo-specific personality defaults
@@ -151,13 +152,13 @@ async function addTagToAgent(
 }
 
 /**
- * Create a fresh default Letta Code agent and pin it globally.
+ * Create a fresh default Pilot agent and pin it globally.
  * Always creates a new agent — does NOT search by tag to avoid picking up
  * agents created by other users on shared Letta Cloud orgs.
  *
  * Respects `createDefaultAgents` setting (defaults to true).
  *
- * @returns The Letta Code agent (or null if creation disabled/failed).
+ * @returns The default Pilot agent (or null if creation disabled/failed).
  */
 export async function ensureDefaultAgents(
   client: Letta,

@@ -29,6 +29,7 @@ import SearchFileContentGeminiDescription from "./descriptions/SearchFileContent
 import ShellDescription from "./descriptions/Shell.md";
 import ShellCommandDescription from "./descriptions/ShellCommand.md";
 import SkillDescription from "./descriptions/Skill.md";
+import SynthesizeSubtasksDescription from "./descriptions/SynthesizeSubtasks.md";
 import TaskDescription from "./descriptions/Task.md";
 import TaskOutputDescription from "./descriptions/TaskOutput.md";
 import TaskStopDescription from "./descriptions/TaskStop.md";
@@ -69,6 +70,7 @@ import { search_file_content } from "./impl/SearchFileContentGemini";
 import { shell } from "./impl/Shell";
 import { shell_command } from "./impl/ShellCommand";
 import { skill } from "./impl/Skill";
+import { synthesize_subtasks } from "./impl/SynthesizeSubtasks";
 import { task } from "./impl/Task";
 import { task_output } from "./impl/TaskOutput";
 import { task_stop } from "./impl/TaskStop";
@@ -109,6 +111,7 @@ import SearchFileContentGeminiSchema from "./schemas/SearchFileContentGemini.jso
 import ShellSchema from "./schemas/Shell.json";
 import ShellCommandSchema from "./schemas/ShellCommand.json";
 import SkillSchema from "./schemas/Skill.json";
+import SynthesizeSubtasksSchema from "./schemas/SynthesizeSubtasks.json";
 import TaskSchema from "./schemas/Task.json";
 import TaskOutputSchema from "./schemas/TaskOutput.json";
 import TaskStopSchema from "./schemas/TaskStop.json";
@@ -233,6 +236,11 @@ const toolDefinitions = {
     schema: SkillSchema,
     description: SkillDescription.trim(),
     impl: skill as unknown as ToolImplementation,
+  },
+  SynthesizeSubtasks: {
+    schema: SynthesizeSubtasksSchema,
+    description: SynthesizeSubtasksDescription.trim(),
+    impl: synthesize_subtasks as unknown as ToolImplementation,
   },
   Task: {
     schema: TaskSchema,

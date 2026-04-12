@@ -7,7 +7,17 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { discoverSkills } from "../../agent/skills";
+import { discoverSkills, getBundledSkills } from "../../agent/skills";
+
+describe("bundled skills", () => {
+  test("includes recursive-session and review-changes", async () => {
+    const skills = await getBundledSkills();
+    const skillIds = skills.map((skill) => skill.id);
+
+    expect(skillIds).toContain("recursive-session");
+    expect(skillIds).toContain("review-changes");
+  });
+});
 
 describe.skipIf(process.platform === "win32")(
   "skills discovery with symlinks",

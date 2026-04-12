@@ -31,8 +31,9 @@ export interface PersonalityOption {
 export const PERSONALITY_OPTIONS: PersonalityOption[] = [
   {
     id: "memo",
-    label: "Letta Code",
-    description: "The memory-first agent",
+    label: "Pilot",
+    description:
+      "Recursive coding pilot with memory, delegation, and review discipline",
   },
   {
     id: "linus",
@@ -71,6 +72,7 @@ export type DefaultCreateAgentPersonalityId =
 const PERSONALITY_ALIASES: Record<string, PersonalityId> = {
   "letta-code": "memo",
   lettacode: "memo",
+  pilot: "memo",
   memo: "memo",
 };
 

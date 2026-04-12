@@ -131,3 +131,74 @@ Custom prompt body`,
     );
   });
 });
+
+describe("review subagents (bundled built-ins)", () => {
+  const REVIEW_SUBAGENTS = [
+    "code-reviewer",
+    "pr-test-analyzer",
+    "silent-failure-hunter",
+    "type-design-analyzer",
+    "comment-analyzer",
+    "code-simplifier",
+  ];
+
+  test("all review subagents are discoverable", async () => {
+    const configs = await getAllSubagentConfigs();
+    for (const name of REVIEW_SUBAGENTS) {
+      expect(configs[name]).toBeDefined();
+      expect(configs[name]?.name).toBe(name);
+    }
+  });
+
+  test("review subagents have context isolation (memoryBlocks: none)", async () => {
+    const configs = await getAllSubagentConfigs();
+    for (const name of REVIEW_SUBAGENTS) {
+      expect(configs[name]?.memoryBlocks).toBe("none");
+    }
+  });
+
+  test("review subagents are stateless", async () => {
+    const configs = await getAllSubagentConfigs();
+    for (const name of REVIEW_SUBAGENTS) {
+      expect(configs[name]?.mode).toBe("stateless");
+    }
+  });
+
+  test("review subagents do not fork parent context", async () => {
+    const configs = await getAllSubagentConfigs();
+    for (const name of REVIEW_SUBAGENTS) {
+      expect(configs[name]?.fork).toBe(false);
+    }
+  });
+
+  test("review subagents have read-only tools (no Task, Write, Edit)", async () => {
+    const configs = await getAllSubagentConfigs();
+    for (const name of REVIEW_SUBAGENTS) {
+      const tools = configs[name]?.allowedTools;
+      expect(Array.isArray(tools)).toBe(true);
+      if (Array.isArray(tools)) {
+        // No recursion capability
+        expect(tools).not.toContain("Task");
+        // No mutation capability
+        expect(tools).not.toContain("Write");
+        expect(tools).not.toContain("Edit");
+        expect(tools).not.toContain("MultiEdit");
+        // Should have read-only tools
+        expect(tools).toContain("Read");
+        expect(tools).toContain("Glob");
+        expect(tools).toContain("Grep");
+      }
+    }
+  });
+
+  test("review subagents have descriptive system prompts", async () => {
+    const configs = await getAllSubagentConfigs();
+    for (const name of REVIEW_SUBAGENTS) {
+      const prompt = configs[name]?.systemPrompt;
+      expect(prompt).toBeDefined();
+      expect(prompt?.length).toBeGreaterThan(100);
+      // Should mention context isolation
+      expect(prompt?.toLowerCase()).toContain("context");
+    }
+  });
+});

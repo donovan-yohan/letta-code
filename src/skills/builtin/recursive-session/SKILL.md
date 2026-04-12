@@ -99,7 +99,11 @@ After sub-sessions complete:
 2. Use `SynthesizeSubtasks` to detect overlapping edits, conflicts, and remaining work
 3. If conflicts detected: create a reconciliation sub-session scoped to just the conflicting areas
 4. Verify `acceptance_criteria` were met using the synthesis report
-5. Write integration learnings to memory (`system/decomposition.md` or equivalent)
+5. Run an independent review pass — `code-reviewer` is the minimum bar for every non-trivial change; use `review-changes` to choose additional validators
+6. Address critical findings and re-review if needed before final integration
+7. Write integration learnings to memory (`system/decomposition.md` or equivalent)
+
+Review is not optional for non-trivial work. Synthesis tells you what changed; validation tells you whether it should ship.
 
 ## Environment Awareness
 

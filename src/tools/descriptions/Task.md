@@ -56,6 +56,13 @@ If subagent_type is not specified when deploying an existing agent, it defaults 
     - A prior Task tool invocation that returned a conversation_id
     - A message thread started via the messaging-agents skill
 
+### Decomposition Metadata
+
+Optional fields that help the runtime track structured subtask contracts. When used, they enable integration synthesis (see SynthesizeSubtasks tool).
+
+- **owned_files**: Array of file paths this subtask intends to modify. Used for conflict detection when multiple subtasks run in parallel.
+- **acceptance_criteria**: Array of structured done criteria. Used for post-completion verification that all requirements were met.
+
 ### Examples
 
 ```typescript

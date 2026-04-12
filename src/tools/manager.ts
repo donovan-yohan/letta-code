@@ -127,6 +127,7 @@ export const ANTHROPIC_DEFAULT_TOOLS: ToolName[] = [
   "Task",
   "TodoWrite",
   "Write",
+  "SynthesizeSubtasks",
 ];
 
 export const OPENAI_DEFAULT_TOOLS: ToolName[] = [
@@ -165,6 +166,7 @@ export const OPENAI_PASCAL_TOOLS: ToolName[] = [
   "TaskOutput",
   "TaskStop",
   "Skill",
+  "SynthesizeSubtasks",
   // Standard Codex tools
   "ShellCommand",
   "ViewImage",
@@ -180,6 +182,7 @@ export const GEMINI_PASCAL_TOOLS: ToolName[] = [
   "memory",
   "Skill",
   "Task",
+  "SynthesizeSubtasks",
   // Standard Gemini tools
   "RunShellCommand",
   "ReadFileGemini",
@@ -215,6 +218,7 @@ const TOOL_PERMISSIONS: Record<ToolName, { requiresApproval: boolean }> = {
   ViewImage: { requiresApproval: false },
   ReadLSP: { requiresApproval: false },
   Skill: { requiresApproval: false },
+  SynthesizeSubtasks: { requiresApproval: false },
   Task: { requiresApproval: true },
   TodoWrite: { requiresApproval: false },
   Write: { requiresApproval: true },

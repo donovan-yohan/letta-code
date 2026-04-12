@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "properties": {
+    "output_files": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Array of output file paths from completed sub-sessions to synthesize. These are the output_file paths returned by Task tool calls."
+    }
+  },
+  "required": ["output_files"],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

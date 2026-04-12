@@ -14,7 +14,8 @@ export type SharedReminderId =
   | "reflection-step-count"
   | "reflection-compaction"
   | "command-io"
-  | "toolset-change";
+  | "toolset-change"
+  | "runtime-environment";
 
 export interface SharedReminderDefinition {
   id: SharedReminderId;
@@ -103,6 +104,17 @@ export const SHARED_REMINDER_CATALOG: ReadonlyArray<SharedReminderDefinition> =
       id: "toolset-change",
       description: "Client-side toolset change context",
       modes: ["interactive"],
+    },
+    {
+      id: "runtime-environment",
+      description:
+        "Runtime version manager pin detection and mismatch warnings",
+      modes: [
+        "interactive",
+        "headless-one-shot",
+        "headless-bidirectional",
+        "listen",
+      ],
     },
   ];
 

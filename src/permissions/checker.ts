@@ -766,6 +766,8 @@ function getDefaultDecision(
     "memory_apply_patch",
     // Channel sends are scoped by routing + parentScope checks in the tool.
     "MessageChannel",
+    // Synthesis tool is read-only (only reads transcript files).
+    "SynthesizeSubtasks",
   ];
 
   if (autoAllowTools.includes(toolName)) {

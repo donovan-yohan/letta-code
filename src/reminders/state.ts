@@ -25,6 +25,11 @@ export interface SharedReminderState {
   hasSentAgentInfo: boolean;
   hasSentSessionContext: boolean;
   hasSentSecretsInfo: boolean;
+  /**
+   * Tracks whether the runtime environment mismatch reminder has been emitted.
+   * Kept as a string to distinguish "emitted" from "checked but no mismatch".
+   */
+  hasSentRuntimeEnvironment?: boolean | "emitted";
   lastNotifiedPermissionMode: PermissionMode | null;
   turnCount: number;
   pendingReflectionTrigger: boolean;

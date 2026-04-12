@@ -26,6 +26,8 @@ Then decide:
 2. Can it be split into 2–5 independent subtasks? → **Flat delegate** via `Task({ subagent_type: "general-purpose" })`
 3. Does any subtask itself need decomposition? → **Recursive**: spawn a sub-session with `Task` that itself has `Task` access and can further decompose
 
+**When to skip planning and proceed directly:** If the user has explicitly requested decomposition and execution (e.g., "decompose and execute this task"), proceed directly with decomposition. Plan mode is for when intent is ambiguous or the task is risky — not for routine decomposition requests where the user has already signaled clear intent.
+
 ## Decomposition Patterns
 **Note on "flat" vs recursive:** `general-purpose` has `Task` access, so technically any delegated sub-session *can* recurse. "Flat delegate" means *you* have decided the subtask doesn't need further decomposition — make this clear in the prompt (e.g., "Complete this directly without spawning further sub-sessions"). "Recursive" means you're explicitly granting decomposition authority to the child.
 
@@ -57,6 +59,28 @@ Task({ subagent_type: "general-purpose", description: "Add unit tests", prompt: 
 Task({ subagent_type: "fork", description: "Refactor auth subsystem", prompt: "You have full decomposition authority. Break this down further if needed. ...", budget_tokens: 20000 })
 ```
 
+## Structured Delegation Metadata
+
+When delegating subtasks, optionally include structured metadata to improve coordination and verification:
+
+```
+Task({
+  subagent_type: "general-purpose",
+  description: "Update API layer",
+  prompt: "...",
+  owned_files: ["src/api/routes.ts", "src/api/handlers.ts"],
+  acceptance_criteria: [
+    "All API endpoints have proper error handling",
+    "New endpoints follow existing naming convention"
+  ]
+})
+```
+
+This metadata is tracked by the runtime and used for:
+- **Conflict detection**: `owned_files` helps identify when multiple sub-sessions may edit the same files
+- **Post-completion synthesis**: `acceptance_criteria` is verified during result integration
+- **Scope boundaries**: Sub-sessions should stay within their owned files; edits outside signal scope creep
+
 ## Budget and Depth Management
 
 The runtime enforces:
@@ -71,10 +95,18 @@ Guidelines:
 ## Result Integration
 
 After sub-sessions complete:
-1. Read all results
-2. Check for consistency across sub-sessions (conflicting changes, duplicate work, missing coverage)
-3. If conflicts: create a reconciliation sub-session scoped to just the conflicting areas
-4. Write integration learnings to memory (`system/decomposition.md` or equivalent)
+1. Collect `output_file` paths from all sub-sessions
+2. Use `SynthesizeSubtasks` to detect overlapping edits, conflicts, and remaining work
+3. If conflicts detected: create a reconciliation sub-session scoped to just the conflicting areas
+4. Verify `acceptance_criteria` were met using the synthesis report
+5. Write integration learnings to memory (`system/decomposition.md` or equivalent)
+
+## Environment Awareness
+
+The runtime detects version manager pin files (`.nvmrc`, `.node-version`, `.python-version`, `.ruby-version`, etc.) and warns about mismatches. Watch for these warnings in system reminders:
+- If you see a version mismatch warning, consider whether the task requires switching environments
+- Version mismatches can cause dependency resolution failures or test errors
+- Sub-sessions inherit the parent's environment context, so fix environment issues before delegating
 
 ## What to Remember
 

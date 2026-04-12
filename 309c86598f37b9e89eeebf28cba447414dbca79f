@@ -1,0 +1,21 @@
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8",
+  "base_commit_sha": "309c86598f37b9e89eeebf28cba447414dbca79f",
+  "prompts": {
+    "3de00ad461bd0344": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b392a24b-cafd-4a58-aa77-16c44982ae62",
+        "model": "claude-opus-4-6"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 321,
+      "overriden_lines": 0
+    }
+  }
+}

@@ -5,7 +5,9 @@
  * detect conflicts, overlapping edits, and remaining work.
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
+import { isAbsolute, resolve } from "node:path";
+import { getBackgroundOutputDir } from "./process_manager.js";
 import { validateRequiredParams } from "./validation.js";
 
 interface SynthesizeSubtasksArgs {
@@ -24,23 +26,55 @@ interface ParsedTaskMetadata {
 
 interface SubsessionReport {
   outputFile: string;
-  metadata: ParsedTaskMetadata;
+  metadata: ParsedTaskMetadata | null;
   touchedFiles: Set<string>;
   errors: string[];
 }
+
+/** Maximum bytes to read from a single transcript file (1 MB). */
+const MAX_TRANSCRIPT_BYTES = 1_024 * 1_024;
 
 /**
  * Run a global regex against content and yield all matches.
  * Avoids the while-assign pattern that triggers biome lint rules.
  */
 function* matchAll(regex: RegExp, content: string): Generator<RegExpExecArray> {
-  // Reset regex state for global regexes
   regex.lastIndex = 0;
   let match: RegExpExecArray | null = regex.exec(content);
   while (match !== null) {
     yield match;
     match = regex.exec(content);
   }
+}
+
+/**
+ * Validate that a file path is within the background output directory
+ * (or a similar temp directory) to prevent arbitrary filesystem reads.
+ */
+function validateOutputFilePath(filePath: string): string | null {
+  if (!isAbsolute(filePath)) {
+    return "Path must be absolute.";
+  }
+
+  const allowedDir = getBackgroundOutputDir();
+  const resolved = resolve(filePath);
+
+  if (!resolved.startsWith(allowedDir)) {
+    return `Path must be within the background output directory (${allowedDir}).`;
+  }
+
+  return null;
+}
+
+/**
+ * Normalize a file path: if relative, resolve against USER_CWD.
+ * Returns the absolute path.
+ */
+function normalizeFilePath(filePath: string, cwd: string): string {
+  if (isAbsolute(filePath)) {
+    return filePath;
+  }
+  return resolve(cwd, filePath);
 }
 
 /**
@@ -58,14 +92,11 @@ function parseHeaderLine(headerLine: string): ParsedTaskMetadata | null {
     acceptanceCriteria: [],
   };
 
-  // Match key=value pairs, handling both unquoted and quoted values
-  // Also handle key=[...] for arrays (acceptance_criteria)
   const keyValueRegex =
     /(\w+)=(?:"([^"]*)"|'([^']*)'|([^\s[\]]+)|\[([^\]]*)\])/g;
 
   for (const match of matchAll(keyValueRegex, headerLine)) {
     const key = match[1];
-    // Handle different value capture groups
     const value = match[2] ?? match[3] ?? match[4] ?? "";
 
     switch (key) {
@@ -85,19 +116,16 @@ function parseHeaderLine(headerLine: string): ParsedTaskMetadata | null {
         metadata.conversationId = value || undefined;
         break;
       case "owned_files":
-        // Owned files are comma-separated
         metadata.ownedFiles = value
           .split(",")
           .map((f) => f.trim())
           .filter(Boolean);
         break;
       case "acceptance_criteria":
-        // Acceptance criteria is a JSON array
         if (match[5]) {
           try {
             metadata.acceptanceCriteria = JSON.parse(`[${match[5]}]`);
           } catch {
-            // If parsing fails, try to extract as simple values
             metadata.acceptanceCriteria = match[5]
               .split(",")
               .map((c) => c.trim())
@@ -108,7 +136,6 @@ function parseHeaderLine(headerLine: string): ParsedTaskMetadata | null {
     }
   }
 
-  // Return null if we didn't find essential metadata
   if (!metadata.subagentType && !metadata.subagentId) {
     return null;
   }
@@ -118,40 +145,36 @@ function parseHeaderLine(headerLine: string): ParsedTaskMetadata | null {
 
 /**
  * Extract file paths mentioned in the transcript content.
- * Uses heuristics to identify file paths from tool usage patterns.
+ * Accepts both absolute and relative paths (normalized against cwd).
  */
-function extractTouchedFiles(content: string): Set<string> {
+function extractTouchedFiles(content: string, cwd: string): Set<string> {
   const touchedFiles = new Set<string>();
 
-  // Match file_path parameter in tool invocations
+  const addIfValid = (rawPath: string | undefined) => {
+    if (!rawPath) return;
+    const normalized = normalizeFilePath(rawPath, cwd);
+    // Skip obviously non-file paths (no extension, no directory separator)
+    if (!normalized.includes("/") && !normalized.includes(".")) return;
+    touchedFiles.add(normalized);
+  };
+
   for (const match of matchAll(/file_path[=:]\s*"([^"]+)"/g, content)) {
-    if (match[1]?.startsWith("/")) {
-      touchedFiles.add(match[1]);
-    }
+    addIfValid(match[1]);
   }
 
-  // Match Edit tool old_string file references
   for (const match of matchAll(/Edit.*?on\s+([/\w.-]+)/gi, content)) {
-    if (match[1]?.startsWith("/")) {
-      touchedFiles.add(match[1]);
-    }
+    addIfValid(match[1]);
   }
 
-  // Match Write tool references
   for (const match of matchAll(/Write.*?to\s+([/\w.-]+)/gi, content)) {
-    if (match[1]?.startsWith("/")) {
-      touchedFiles.add(match[1]);
-    }
+    addIfValid(match[1]);
   }
 
-  // Match file references in "Files modified" or similar summary sections
   for (const match of matchAll(
     /(?:modified|edited|created|updated|touched)[s]?\s*(?:files?)?[s]?\s*:\s*([/\w.-]+)/gi,
     content,
   )) {
-    if (match[1]?.startsWith("/")) {
-      touchedFiles.add(match[1]);
-    }
+    addIfValid(match[1]);
   }
 
   return touchedFiles;
@@ -160,7 +183,10 @@ function extractTouchedFiles(content: string): Set<string> {
 /**
  * Parse a transcript file and extract metadata and touched files.
  */
-function parseTranscript(filePath: string): {
+function parseTranscript(
+  filePath: string,
+  cwd: string,
+): {
   metadata: ParsedTaskMetadata | null;
   touchedFiles: Set<string>;
   errors: string[];
@@ -175,9 +201,32 @@ function parseTranscript(filePath: string): {
     };
   }
 
+  // Size-bound the read to prevent memory spikes
+  let stat: ReturnType<typeof statSync>;
+  try {
+    stat = statSync(filePath);
+  } catch {
+    return {
+      metadata: null,
+      touchedFiles: new Set(),
+      errors: [`Cannot stat file ${filePath}`],
+    };
+  }
+
+  if (stat.size > MAX_TRANSCRIPT_BYTES) {
+    errors.push(
+      `File too large (${stat.size} bytes, max ${MAX_TRANSCRIPT_BYTES}). Truncating.`,
+    );
+  }
+
   let content: string;
   try {
-    content = readFileSync(filePath, "utf-8");
+    // Read up to MAX_TRANSCRIPT_BYTES
+    const fd = require("node:fs").openSync(filePath, "r");
+    const buf = Buffer.alloc(Math.min(stat.size, MAX_TRANSCRIPT_BYTES));
+    require("node:fs").readSync(fd, buf, 0, buf.length, 0);
+    require("node:fs").closeSync(fd);
+    content = buf.toString("utf-8");
   } catch (e) {
     const errorMessage = e instanceof Error ? e.message : String(e);
     return {
@@ -191,15 +240,12 @@ function parseTranscript(filePath: string): {
 
   const lines = content.split("\n");
 
-  // Find lines that look like metadata headers (contain key=value pairs)
   for (const line of lines) {
     const trimmed = line.trim();
-    // Skip empty lines and bracket-wrapped metadata lines
     if (!trimmed || trimmed.startsWith("[")) {
       continue;
     }
 
-    // Try to parse as a header line
     if (
       trimmed.includes("subagent_type=") ||
       trimmed.includes("subagent_id=")
@@ -212,7 +258,7 @@ function parseTranscript(filePath: string): {
     }
   }
 
-  const touchedFiles = extractTouchedFiles(content);
+  const touchedFiles = extractTouchedFiles(content, cwd);
 
   return { metadata, touchedFiles, errors };
 }
@@ -223,7 +269,6 @@ function parseTranscript(filePath: string): {
 function formatSynthesisReport(reports: SubsessionReport[]): string {
   const sections: string[] = ["# Sub-session Synthesis Report\n"];
 
-  // Per-subagent summary
   sections.push("## Per-subagent Summary\n");
 
   for (const report of reports) {
@@ -279,7 +324,7 @@ function formatSynthesisReport(reports: SubsessionReport[]): string {
     sections.push("\n");
   }
 
-  // Conflict detection
+  // Conflict detection — skip reports with null metadata
   sections.push("## Conflict Analysis\n");
 
   const fileToSubagents = new Map<
@@ -342,7 +387,7 @@ function formatSynthesisReport(reports: SubsessionReport[]): string {
     }
   }
 
-  // Aggregate acceptance criteria
+  // Aggregate acceptance criteria — skip null metadata
   sections.push("## Aggregated Acceptance Criteria\n");
 
   const allCriteria: { criterion: string; subagentId: string }[] = [];
@@ -371,11 +416,14 @@ function formatSynthesisReport(reports: SubsessionReport[]): string {
       r.metadata?.status === "success" || r.metadata?.status === "completed",
   );
   const failedReports = reports.filter(
-    (r) => r.errors.length > 0 || r.metadata?.status === "error",
+    (r) =>
+      r.errors.length > 0 ||
+      r.metadata?.status === "error" ||
+      r.metadata === null,
   );
 
   sections.push(`- **Successful:** ${successfulReports.length}\n`);
-  sections.push(`- **Failed:** ${failedReports.length}\n`);
+  sections.push(`- **Failed or unparseable:** ${failedReports.length}\n`);
   sections.push(`- **Files with potential conflicts:** ${overlaps.length}\n`);
   sections.push(`- **Total acceptance criteria:** ${allCriteria.length}\n`);
 
@@ -400,19 +448,26 @@ export async function synthesize_subtasks(
     return "Error: output_files must be a non-empty array of file paths.";
   }
 
+  const cwd = process.env.USER_CWD || process.cwd();
   const reports: SubsessionReport[] = [];
 
   for (const outputFile of output_files) {
-    const { metadata, touchedFiles, errors } = parseTranscript(outputFile);
+    // Validate path is within allowed directory
+    const validationError = validateOutputFilePath(outputFile);
+    if (validationError) {
+      reports.push({
+        outputFile,
+        metadata: null,
+        touchedFiles: new Set(),
+        errors: [`Invalid output file path: ${validationError}`],
+      });
+      continue;
+    }
+
+    const { metadata, touchedFiles, errors } = parseTranscript(outputFile, cwd);
     reports.push({
       outputFile,
-      metadata: metadata ?? {
-        subagentType: "unknown",
-        subagentId: "unknown",
-        status: "unknown",
-        ownedFiles: [],
-        acceptanceCriteria: [],
-      },
+      metadata,
       touchedFiles,
       errors,
     });

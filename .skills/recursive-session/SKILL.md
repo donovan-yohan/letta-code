@@ -103,7 +103,7 @@ After sub-sessions complete:
 
 ## Environment Awareness
 
-The runtime detects version manager pin files (`.nvmrc`, `.node-version`, `.python-version`, `.ruby-version`, etc.) and warns about mismatches. Watch for these warnings in system reminders:
+The runtime detects supported **Node** version pin/config files (for example: `.nvmrc`, `.node-version`, `.tool-versions`, `mise.toml`, and `package.json` Volta settings) and warns about mismatches. Watch for these warnings in system reminders:
 - If you see a version mismatch warning, consider whether the task requires switching environments
 - Version mismatches can cause dependency resolution failures or test errors
 - Sub-sessions inherit the parent's environment context, so fix environment issues before delegating

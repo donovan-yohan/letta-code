@@ -364,11 +364,12 @@ ${SYSTEM_REMINDER_CLOSE}`;
 async function buildRuntimeEnvironmentReminder(
   context: SharedReminderContext,
 ): Promise<string | null> {
-  if (context.state.hasSentRuntimeEnvironment) {
+  // Only skip if we already emitted a warning. Using "emitted" (not just
+  // truthy) so that a "checked, no mismatches" result doesn't prevent the
+  // reminder from firing later if the CWD changes to a pinned repo.
+  if (context.state.hasSentRuntimeEnvironment === "emitted") {
     return null;
   }
-
-  context.state.hasSentRuntimeEnvironment = true;
 
   try {
     const cwd =
@@ -392,6 +393,9 @@ async function buildRuntimeEnvironmentReminder(
     const actionHint = hasNativeModules
       ? "\n- Consider activating the correct version: `nvm use` or equivalent."
       : "";
+
+    // Mark as emitted only when we actually produce a warning
+    context.state.hasSentRuntimeEnvironment = "emitted";
 
     return `${SYSTEM_REMINDER_OPEN}Detected runtime version mismatch:
 ${lines.join("\n")}${nativeWarning}${actionHint}

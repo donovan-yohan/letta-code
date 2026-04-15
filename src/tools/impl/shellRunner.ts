@@ -11,6 +11,7 @@ export type ShellSpawnOptions = {
   timeoutMs: number;
   signal?: AbortSignal;
   onOutput?: (chunk: string, stream: "stdout" | "stderr") => void;
+  onSpawn?: (childProcess: import("node:child_process").ChildProcess) => void;
 };
 
 const ABORT_KILL_TIMEOUT_MS = 2000;
@@ -39,6 +40,7 @@ export function spawnWithLauncher(
       // On Windows, detached creates a new console window which we don't want
       detached: process.platform !== "win32",
     });
+    options.onSpawn?.(childProcess);
 
     // Helper to kill the entire process group
     const killProcessGroup = (signal: "SIGTERM" | "SIGKILL") => {

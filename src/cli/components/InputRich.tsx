@@ -498,6 +498,7 @@ const StreamingStatus = memo(function StreamingStatus({
   includeSystemPromptUpgradeTip,
   agentName,
   interruptRequested,
+  canDetachToBackground,
   networkPhase,
   terminalWidth,
   shouldAnimate,
@@ -510,6 +511,7 @@ const StreamingStatus = memo(function StreamingStatus({
   includeSystemPromptUpgradeTip: boolean;
   agentName: string | null | undefined;
   interruptRequested: boolean;
+  canDetachToBackground: boolean;
   networkPhase: "upload" | "download" | "error" | null;
   terminalWidth: number;
   shouldAnimate: boolean;
@@ -650,9 +652,12 @@ const StreamingStatus = memo(function StreamingStatus({
   const statusHintSuffix = statusHintParts.length
     ? ` · ${statusHintParts.join(" · ")}`
     : "";
+  const primaryActionHint = canDetachToBackground
+    ? "ctrl+b to run in background · esc to interrupt"
+    : "esc to interrupt";
   const statusHintPlain = interruptRequested
     ? ` (interrupting${statusHintSuffix})`
-    : ` (esc to interrupt${statusHintSuffix})`;
+    : ` (${primaryActionHint}${statusHintSuffix})`;
   const statusHintWidth = Array.from(statusHintPlain).length;
   const maxHintWidth = Math.max(0, statusContentWidth - minMessageWidth);
   const hintColumnWidth = Math.max(0, Math.min(statusHintWidth, maxHintWidth));
@@ -674,10 +679,19 @@ const StreamingStatus = memo(function StreamingStatus({
     if (interruptRequested) {
       return hintColor(` (interrupting${suffix}`);
     }
+    if (canDetachToBackground) {
+      return (
+        hintColor(" (") +
+        hintBold("ctrl+b") +
+        hintColor(" to run in background · ") +
+        hintBold("esc") +
+        hintColor(` to interrupt${suffix}`)
+      );
+    }
     return (
       hintColor(" (") + hintBold("esc") + hintColor(` to interrupt${suffix}`)
     );
-  }, [interruptRequested, statusHintSuffix]);
+  }, [canDetachToBackground, interruptRequested, statusHintSuffix]);
   const tipLineText = useMemo(() => {
     return truncateEnd(`⎿  Tip: ${tipMessage}`, statusContentWidth);
   }, [tipMessage, statusContentWidth]);
@@ -742,6 +756,8 @@ export function Input({
   onBashSubmit,
   bashRunning = false,
   onBashInterrupt,
+  canDetachToBackground = false,
+  onDetachToBackground,
   inputEnabled = true,
   collapseInputWhenDisabled = false,
   permissionMode: externalMode,
@@ -788,6 +804,8 @@ export function Input({
   onBashSubmit?: (command: string) => Promise<void>;
   bashRunning?: boolean;
   onBashInterrupt?: () => void;
+  canDetachToBackground?: boolean;
+  onDetachToBackground?: () => unknown;
   inputEnabled?: boolean;
   collapseInputWhenDisabled?: boolean;
   permissionMode?: PermissionMode;
@@ -1120,6 +1138,11 @@ export function Input({
 
   useInput((input, key) => {
     if (!interactionEnabled) return;
+
+    if (key.ctrl && input === "b" && canDetachToBackground) {
+      onDetachToBackground?.();
+      return;
+    }
 
     // Handle CTRL-C for double-ctrl-c-to-exit
     // In bash mode, CTRL-C wipes input but doesn't exit bash mode
@@ -1749,6 +1772,7 @@ export function Input({
         includeSystemPromptUpgradeTip={includeSystemPromptUpgradeTip}
         agentName={agentName}
         interruptRequested={interruptRequested}
+        canDetachToBackground={canDetachToBackground}
         networkPhase={networkPhase}
         terminalWidth={columns}
         shouldAnimate={shouldAnimate}

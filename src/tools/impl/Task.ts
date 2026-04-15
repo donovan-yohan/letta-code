@@ -18,6 +18,7 @@ import {
   getTaskMaxDepthFromEnv,
   spawnSubagent,
 } from "../../agent/subagents/manager";
+import { registerForegroundTaskDetachHandler } from "../../cli/helpers/detachToBackground.js";
 import { addToMessageQueue } from "../../cli/helpers/messageQueueBridge.js";
 import {
   completeSubagent,
@@ -25,6 +26,7 @@ import {
   getSnapshot as getSubagentSnapshot,
   getSubagentToolCount,
   registerSubagent,
+  updateSubagent,
 } from "../../cli/helpers/subagentState.js";
 import { formatTaskNotification } from "../../cli/helpers/taskNotifications.js";
 import { runSubagentStopHooks } from "../../hooks";
@@ -140,6 +142,16 @@ interface SpawnBackgroundSubagentTaskDeps {
   registerSubagentImpl: typeof registerSubagent;
   completeSubagentImpl: typeof completeSubagent;
   getSubagentSnapshotImpl: typeof getSubagentSnapshot;
+}
+
+interface ForegroundTaskDetachState {
+  detachPromise: Promise<ForegroundTaskDetachResolution>;
+  requestDetach: () => ForegroundTaskDetachResolution | null;
+}
+
+interface ForegroundTaskDetachResolution {
+  taskId: string;
+  outputFile: string;
 }
 
 async function resolveCompletionSummary(
@@ -270,6 +282,41 @@ function writeTaskTranscriptResult(
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function createForegroundTaskDetachState(
+  bgTask: BackgroundTask,
+  subagentId: string,
+  taskId: string,
+): ForegroundTaskDetachState {
+  let detached = false;
+  let resolveDetach: ((value: ForegroundTaskDetachResolution) => void) | null =
+    null;
+  const detachPromise = new Promise<ForegroundTaskDetachResolution>(
+    (resolve) => {
+      resolveDetach = resolve;
+    },
+  );
+
+  return {
+    detachPromise,
+    requestDetach: () => {
+      if (detached || resolveDetach === null) {
+        return null;
+      }
+
+      detached = true;
+      bgTask.foregroundDetached = true;
+      updateSubagent(subagentId, { isBackground: true });
+
+      const resolution = {
+        taskId,
+        outputFile: bgTask.outputFile,
+      };
+      resolveDetach(resolution);
+      return resolution;
+    },
+  };
 }
 
 function resolveParentScope(parentScope?: {
@@ -765,19 +812,197 @@ export async function task(args: TaskArgs): Promise<string> {
     taskMetadata,
   );
 
+  const abortController = new AbortController();
+  const onAbort = () => abortController.abort();
+  signal?.addEventListener("abort", onAbort, { once: true });
+
+  const bgTask: BackgroundTask = {
+    description,
+    subagentType: subagent_type,
+    subagentId,
+    status: "running",
+    output: [],
+    startTime: new Date(),
+    outputFile,
+    abortController,
+  };
+
+  const detachState = createForegroundTaskDetachState(
+    bgTask,
+    subagentId,
+    foregroundTaskId,
+  );
+  const unregisterDetachHandler = registerForegroundTaskDetachHandler(
+    subagentId,
+    () => {
+      if (backgroundTasks.has(foregroundTaskId)) {
+        return null;
+      }
+      backgroundTasks.set(foregroundTaskId, bgTask);
+      return detachState.requestDetach();
+    },
+  );
+
   try {
-    const result = await spawnSubagent(
+    const subagentPromise = spawnSubagent(
       subagent_type,
       prompt,
       model,
       subagentId,
-      signal,
+      abortController.signal,
       effectiveAgentId,
       effectiveConversationId,
       args.max_turns,
       config.fork,
       taskMetadata.budgetTokens,
     );
+
+    const awaited = await Promise.race([
+      subagentPromise.then((result) => ({ kind: "result" as const, result })),
+      detachState.detachPromise.then((detached) => ({
+        kind: "detached" as const,
+        detached,
+      })),
+    ]);
+
+    if (awaited.kind === "detached") {
+      unregisterDetachHandler();
+      signal?.removeEventListener("abort", onAbort);
+
+      void subagentPromise
+        .then(async (result) => {
+          bgTask.status = result.success ? "completed" : "failed";
+          if (result.error) {
+            bgTask.error = result.error;
+          }
+
+          const header = buildTaskResultHeader(
+            subagent_type,
+            subagentId,
+            result,
+            result.success ? "success" : "error",
+            taskMetadata,
+            decomposition,
+          );
+          writeTaskTranscriptResult(outputFile, result, header);
+          if (result.success) {
+            setBackgroundTaskOutput(bgTask, result.report || "");
+          }
+          scheduleBackgroundTaskCleanup(foregroundTaskId);
+
+          completeSubagent(subagentId, {
+            success: result.success,
+            error: result.error,
+            totalTokens: result.totalTokens,
+          });
+
+          const subagentSnapshot = getSubagentSnapshot();
+          const subagentEntry = subagentSnapshot.agents.find(
+            (agent) => agent.id === subagentId,
+          );
+          const durationMs = Math.max(
+            0,
+            Date.now() - bgTask.startTime.getTime(),
+          );
+          const fullResult = result.success
+            ? `${header}\n\n${result.report || ""}`
+            : `${header}\n\nError: ${result.error || "Subagent execution failed"}`;
+          const userCwd = process.env.USER_CWD || process.cwd();
+          const { content: truncatedResult } = truncateByChars(
+            fullResult,
+            LIMITS.TASK_OUTPUT_CHARS,
+            "Task",
+            { workingDirectory: userCwd, toolName: "Task" },
+          );
+          const notificationXml = formatTaskNotification({
+            taskId: foregroundTaskId,
+            status: result.success ? "completed" : "failed",
+            summary: `Agent "${description}" ${result.success ? "completed" : "failed"}`,
+            result: truncatedResult,
+            outputFile,
+            usage: {
+              totalTokens: result.totalTokens,
+              toolUses:
+                subagentEntry === undefined
+                  ? undefined
+                  : getSubagentToolCount(subagentEntry),
+              durationMs,
+            },
+          });
+          addToMessageQueue({
+            kind: "task_notification",
+            text: notificationXml,
+            agentId: resolvedParentScope?.agentId,
+            conversationId: resolvedParentScope?.conversationId,
+          });
+
+          runSubagentStopHooks(
+            subagent_type,
+            subagentId,
+            result.success,
+            result.error,
+            result.agentId,
+            result.conversationId,
+          ).catch(() => {
+            // Silently ignore hook errors
+          });
+        })
+        .catch((error) => {
+          const errorMessage =
+            error instanceof Error ? error.message : String(error);
+          bgTask.status = "failed";
+          bgTask.error = errorMessage;
+          appendToOutputFile(outputFile, `[error] ${errorMessage}\n`);
+          scheduleBackgroundTaskCleanup(foregroundTaskId);
+          completeSubagent(subagentId, { success: false, error: errorMessage });
+
+          const header = buildTaskResultHeader(
+            subagent_type,
+            subagentId,
+            {
+              agentId: effectiveAgentId ?? "",
+              conversationId: effectiveConversationId,
+            },
+            "error",
+            taskMetadata,
+            decomposition,
+          );
+          const notificationXml = formatTaskNotification({
+            taskId: foregroundTaskId,
+            status: "failed",
+            summary: `Agent "${description}" failed`,
+            result: `${header}\n\nError: ${errorMessage}`,
+            outputFile,
+          });
+          addToMessageQueue({
+            kind: "task_notification",
+            text: notificationXml,
+            agentId: resolvedParentScope?.agentId,
+            conversationId: resolvedParentScope?.conversationId,
+          });
+
+          runSubagentStopHooks(
+            subagent_type,
+            subagentId,
+            false,
+            errorMessage,
+            effectiveAgentId,
+            effectiveConversationId,
+          ).catch(() => {
+            // Silently ignore hook errors
+          });
+        })
+        .finally(() => {
+          unregisterDetachHandler();
+          signal?.removeEventListener("abort", onAbort);
+        });
+
+      return `Task detached to background with task ID: ${awaited.detached.taskId}\nOutput file: ${awaited.detached.outputFile}\n\nYou will be notified automatically when this task completes — a <task-notification> message will be delivered with the result. No need to poll, sleep-wait, or check the output file. Just continue with your current work.`;
+    }
+
+    const result = awaited.result;
+    unregisterDetachHandler();
+    signal?.removeEventListener("abort", onAbort);
 
     // Mark subagent as completed in state store
     completeSubagent(subagentId, {
@@ -842,6 +1067,8 @@ export async function task(args: TaskArgs): Promise<string> {
 
     return `${truncatedOutput}\nOutput file: ${outputFile}`;
   } catch (error) {
+    unregisterDetachHandler();
+    signal?.removeEventListener("abort", onAbort);
     const errorMessage = error instanceof Error ? error.message : String(error);
     const header = buildTaskResultHeader(
       subagent_type,

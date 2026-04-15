@@ -866,6 +866,9 @@ export async function task(args: TaskArgs): Promise<string> {
     ]);
 
     if (awaited.kind === "detached") {
+      unregisterDetachHandler();
+      signal?.removeEventListener("abort", onAbort);
+
       void subagentPromise
         .then(async (result) => {
           bgTask.status = result.success ? "completed" : "failed";

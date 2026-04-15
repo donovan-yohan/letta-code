@@ -26,6 +26,7 @@ export interface BackgroundTask {
   outputFile: string;
   abortController?: AbortController;
   cleanupTimer?: TimerHandle;
+  foregroundDetached?: boolean;
 }
 
 export const backgroundProcesses = new Map<string, BackgroundProcess>();

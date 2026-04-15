@@ -119,6 +119,14 @@ import { updateProjectSettings } from "../settings";
 import { settingsManager } from "../settings-manager";
 import { telemetry } from "../telemetry";
 import {
+  appendBackgroundProcessOutput,
+  appendToOutputFile,
+  backgroundProcesses,
+  createBackgroundOutputFile,
+  getNextBashId,
+  scheduleBackgroundProcessCleanup,
+} from "../tools/impl/process_manager";
+import {
   analyzeToolApproval,
   checkToolPermission,
   executeTool,
@@ -238,6 +246,12 @@ import {
   resetContextHistory,
 } from "./helpers/contextTracker";
 import {
+  hasForegroundBashDetachHandler,
+  registerForegroundBashDetachHandler,
+  requestForegroundBashDetach,
+  requestForegroundTaskDetach,
+} from "./helpers/detachToBackground";
+import {
   type AdvancedDiffSuccess,
   computeAdvancedDiff,
   parsePatchToAdvancedDiff,
@@ -264,6 +278,7 @@ import {
 } from "./helpers/memoryReminder";
 import { handleMemorySubagentCompletion } from "./helpers/memorySubagentCompletion";
 import {
+  addToMessageQueue,
   type QueuedMessage,
   setMessageQueueAdder,
 } from "./helpers/messageQueueBridge";
@@ -326,6 +341,7 @@ import {
 import {
   appendTaskNotificationEventsToBuffer,
   extractTaskNotificationsForDisplay,
+  formatTaskNotification,
 } from "./helpers/taskNotifications";
 import {
   getRandomPastTenseVerb,
@@ -1353,6 +1369,10 @@ export default function App({
   // Bash mode state - track running commands for input locking and ESC cancellation
   const [bashRunning, setBashRunning] = useState(false);
   const bashAbortControllerRef = useRef<AbortController | null>(null);
+  const subagentSnapshot = useSyncExternalStore(
+    subscribeToSubagents,
+    getSubagentSnapshot,
+  );
 
   // Eager approval checking: only enabled when resuming a session (LET-7101)
   // After first successful message, we disable it since any new approvals are from our own turn
@@ -7586,6 +7606,14 @@ export default function App({
       // Set up state for input locking and cancellation
       setBashRunning(true);
       bashAbortControllerRef.current = new AbortController();
+      let detachedBashId: string | null = null;
+      let detachedOutputFile: string | null = null;
+      let detachedProcess:
+        | (typeof backgroundProcesses extends Map<string, infer V> ? V : never)
+        | null = null;
+      let childProcess: import("node:child_process").ChildProcess | null = null;
+      let detachRequested = false;
+      let unregisterDetachHandler: (() => void) | null = null;
 
       // Add running bash_command line with streaming state
       buffersRef.current.byId.set(cmdId, {
@@ -7619,12 +7647,65 @@ export default function App({
         const { spawnCommand } = await import("../tools/impl/Bash.js");
         const { getShellEnv } = await import("../tools/impl/shellEnv.js");
 
+        unregisterDetachHandler = registerForegroundBashDetachHandler(() => {
+          if (detachRequested || !childProcess) {
+            return null;
+          }
+
+          detachRequested = true;
+          detachedBashId = getNextBashId();
+          detachedOutputFile = createBackgroundOutputFile(detachedBashId);
+          detachedProcess = {
+            process: childProcess,
+            command,
+            stdout: [],
+            stderr: [],
+            status: "running",
+            exitCode: null,
+            lastReadIndex: { stdout: 0, stderr: 0 },
+            startTime: new Date(startTime),
+            outputFile: detachedOutputFile,
+            totalStdoutLines: 0,
+            totalStderrLines: 0,
+          };
+          backgroundProcesses.set(detachedBashId, detachedProcess);
+
+          buffersRef.current.byId.set(cmdId, {
+            kind: "bash_command",
+            id: cmdId,
+            input: command,
+            output: `Detached to background with ID: ${detachedBashId}\nOutput file: ${detachedOutputFile}`,
+            phase: "finished",
+            success: true,
+            streaming: undefined,
+          });
+          setBashRunning(false);
+          bashAbortControllerRef.current = null;
+          refreshDerived();
+
+          return {
+            taskId: detachedBashId,
+            outputFile: detachedOutputFile,
+          };
+        });
+
         const result = await spawnCommand(finalCommand, {
           cwd: process.cwd(),
           env: getShellEnv(),
           timeout: 0, // No timeout - user must ESC to interrupt (LET-7199)
           signal: bashAbortControllerRef.current.signal,
+          onSpawn: (proc) => {
+            childProcess = proc;
+          },
           onOutput: (chunk, stream) => {
+            if (detachedProcess && detachedOutputFile) {
+              appendBackgroundProcessOutput(detachedProcess, stream, chunk);
+              appendToOutputFile(
+                detachedOutputFile,
+                stream === "stderr" ? `[stderr] ${chunk}` : chunk,
+              );
+              return;
+            }
             const entry = buffersRef.current.byId.get(cmdId);
             if (entry && entry.kind === "bash_command") {
               const newStreaming = appendStreamingOutput(
@@ -7645,6 +7726,39 @@ export default function App({
         // Combine stdout and stderr for output
         const output = (result.stdout + result.stderr).trim();
         const success = result.exitCode === 0;
+
+        if (detachedProcess && detachedBashId && detachedOutputFile) {
+          const trackedProcess = backgroundProcesses.get(detachedBashId);
+          if (trackedProcess) {
+            trackedProcess.status = success ? "completed" : "failed";
+            trackedProcess.exitCode = result.exitCode;
+          }
+          appendToOutputFile(
+            detachedOutputFile,
+            `\n[exit code: ${result.exitCode}]\n`,
+          );
+          scheduleBackgroundProcessCleanup(detachedBashId);
+
+          const notificationXml = formatTaskNotification({
+            taskId: detachedBashId,
+            status: success ? "completed" : "failed",
+            summary: `Command "${command}" ${success ? "completed" : "failed"}`,
+            result:
+              output ||
+              `(Command ${success ? "completed" : "failed"} with no output)`,
+            outputFile: detachedOutputFile,
+            usage: {
+              durationMs: Date.now() - startTime,
+            },
+          });
+          addToMessageQueue({
+            kind: "task_notification",
+            text: notificationXml,
+            agentId,
+            conversationId: conversationIdRef.current,
+          });
+          return;
+        }
 
         // Update line with output, clear streaming state
         const displayOutput =
@@ -7689,6 +7803,34 @@ export default function App({
               : String(error);
         }
 
+        if (detachedProcess && detachedBashId && detachedOutputFile) {
+          const trackedProcess = backgroundProcesses.get(detachedBashId);
+          if (trackedProcess) {
+            trackedProcess.status = "failed";
+            trackedProcess.exitCode = 1;
+          }
+          appendToOutputFile(detachedOutputFile, `\n[error] ${errOutput}\n`);
+          scheduleBackgroundProcessCleanup(detachedBashId);
+
+          const notificationXml = formatTaskNotification({
+            taskId: detachedBashId,
+            status: "failed",
+            summary: `Command "${command}" failed`,
+            result: errOutput,
+            outputFile: detachedOutputFile,
+            usage: {
+              durationMs: Date.now() - startTime,
+            },
+          });
+          addToMessageQueue({
+            kind: "task_notification",
+            text: notificationXml,
+            agentId,
+            conversationId: conversationIdRef.current,
+          });
+          return;
+        }
+
         buffersRef.current.byId.set(cmdId, {
           kind: "bash_command",
           id: cmdId,
@@ -7700,16 +7842,20 @@ export default function App({
         });
 
         // Still cache for next user message (even failures are visible to agent)
+
         bashCommandCacheRef.current.push({ input: command, output: errOutput });
       } finally {
         // Clean up state
-        setBashRunning(false);
-        bashAbortControllerRef.current = null;
+        unregisterDetachHandler?.();
+        if (!detachRequested) {
+          setBashRunning(false);
+          bashAbortControllerRef.current = null;
+        }
       }
 
       refreshDerived();
     },
-    [bashRunning, refreshDerived, refreshDerivedStreaming],
+    [agentId, bashRunning, refreshDerived, refreshDerivedStreaming],
   );
 
   // Handle ESC interrupt for bash mode commands (LET-7199)
@@ -7718,6 +7864,29 @@ export default function App({
       bashAbortControllerRef.current.abort();
     }
   }, []);
+
+  const detachableForegroundSubagents = subagentSnapshot.agents.filter(
+    (agent) =>
+      (agent.status === "pending" || agent.status === "running") &&
+      !agent.isBackground &&
+      !agent.silent,
+  );
+  const canDetachToBackground =
+    (bashRunning && hasForegroundBashDetachHandler()) ||
+    detachableForegroundSubagents.length > 0;
+
+  const handleDetachToBackground = useCallback(() => {
+    if (bashRunning && hasForegroundBashDetachHandler()) {
+      return requestForegroundBashDetach();
+    }
+
+    const target = detachableForegroundSubagents[0];
+    if (!target) {
+      return null;
+    }
+
+    return requestForegroundTaskDetach(target.id);
+  }, [bashRunning, detachableForegroundSubagents]);
 
   /**
    * Check and handle any pending approvals before sending a slash command.
@@ -15057,6 +15226,8 @@ If using apply_patch, use this exact relative patch path: ${applyPatchRelativePa
                 onBashSubmit={handleBashSubmit}
                 bashRunning={bashRunning}
                 onBashInterrupt={handleBashInterrupt}
+                canDetachToBackground={canDetachToBackground}
+                onDetachToBackground={handleDetachToBackground}
                 inputEnabled={inputEnabled}
                 collapseInputWhenDisabled={
                   pendingApprovals.length > 0 || anySelectorOpen

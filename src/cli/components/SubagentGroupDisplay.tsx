@@ -18,6 +18,7 @@
 import { Box, useInput } from "ink";
 import { memo, useSyncExternalStore } from "react";
 import { useAnimation } from "../contexts/AnimationContext.js";
+import { requestForegroundTaskDetach } from "../helpers/detachToBackground.js";
 import {
   formatStats,
   getSubagentModelDisplay,
@@ -160,9 +161,11 @@ const AgentRow = memo(
                   ) : agent.isBackground ? (
                     <Text dimColor>Running in the background</Text>
                   ) : lastTool ? (
-                    <Text dimColor>Running...</Text>
+                    <Text dimColor>
+                      Running... · Ctrl+B to run in background
+                    </Text>
                   ) : (
-                    <Text dimColor>Thinking</Text>
+                    <Text dimColor>Thinking · Ctrl+B to run in background</Text>
                   )}
                 </>
               )}
@@ -286,8 +289,8 @@ const AgentRow = memo(
                     : agent.isBackground
                       ? "Running in the background"
                       : lastTool
-                        ? lastTool.name
-                        : "Thinking"}
+                        ? `${lastTool.name} · Ctrl+B to run in background`
+                        : "Thinking · Ctrl+B to run in background"}
                 </Text>
               </>
             )}
@@ -347,16 +350,28 @@ export const SubagentGroupDisplay = memo(() => {
   const { agents, expanded } = useSyncExternalStore(subscribe, getSnapshot);
   const { shouldAnimate } = useAnimation();
 
+  // Hide silent subagents (e.g. init) — they handle user notifications
+  // via their own mechanisms (e.g. EventMessage).
+  const visible = agents.filter((a) => !a.silent);
+
   // Handle ctrl+o for expand/collapse
   useInput((input, key) => {
     if (key.ctrl && input === "o") {
       toggleExpanded();
+      return;
+    }
+
+    if (key.ctrl && input === "b") {
+      const target = visible.find(
+        (agent) =>
+          (agent.status === "pending" || agent.status === "running") &&
+          !agent.isBackground,
+      );
+      if (target) {
+        requestForegroundTaskDetach(target.id);
+      }
     }
   });
-
-  // Hide silent subagents (e.g. init) — they handle user notifications
-  // via their own mechanisms (e.g. EventMessage).
-  const visible = agents.filter((a) => !a.silent);
 
   // Don't render if no agents
   if (visible.length === 0) {

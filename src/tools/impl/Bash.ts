@@ -74,6 +74,7 @@ export async function spawnCommand(
     timeout: number;
     signal?: AbortSignal;
     onOutput?: (chunk: string, stream: "stdout" | "stderr") => void;
+    onSpawn?: (childProcess: import("node:child_process").ChildProcess) => void;
   },
 ): Promise<{ stdout: string; stderr: string; exitCode: number | null }> {
   // On Unix (Linux/macOS), use simple bash -c approach (original behavior)
@@ -87,6 +88,7 @@ export async function spawnCommand(
       timeoutMs: options.timeout,
       signal: options.signal,
       onOutput: options.onOutput,
+      onSpawn: options.onSpawn,
     });
   }
 
@@ -102,6 +104,7 @@ export async function spawnCommand(
           timeoutMs: options.timeout,
           signal: options.signal,
           onOutput: options.onOutput,
+          onSpawn: options.onSpawn,
         });
         return result;
       } catch (error) {
@@ -130,6 +133,7 @@ export async function spawnCommand(
         timeoutMs: options.timeout,
         signal: options.signal,
         onOutput: options.onOutput,
+        onSpawn: options.onSpawn,
       });
       cachedWorkingLauncher = launcher;
       return result;

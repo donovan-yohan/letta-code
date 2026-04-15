@@ -1,0 +1,333 @@
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8",
+  "base_commit_sha": "98da96709b5df1328593e0d9c3a31f96ec72c832",
+  "prompts": {
+    "064b7c8205f3617e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c0a112c2-291a-4053-ad3e-e4b333876ce3",
+        "model": "claude-opus-4-6"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 941,
+      "overriden_lines": 0
+    },
+    "11f4373a35413d7b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_2787ca821ffeI2Och0cJdhaogY-e588ca75-3262-4e47-80ba-cfe31036b540",
+        "model": "unknown"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 1,
+      "overriden_lines": 0
+    },
+    "2c607a7f964ee662": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_2787ca821ffeI2Och0cJdhaogY-e64098ec-7abe-41f9-a7ef-91515d76a605",
+        "model": "unknown"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 6,
+      "overriden_lines": 0
+    },
+    "2e23e91f37d67e49": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_2787ca821ffeI2Och0cJdhaogY-edb321a8-5b2d-4a82-ac72-5a3c9bc206a5",
+        "model": "unknown"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 2,
+      "overriden_lines": 0
+    },
+    "3085a81b6b08657e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_2787ca821ffeI2Och0cJdhaogY-c93c4c54-adac-4492-bffe-d584d3a78901",
+        "model": "unknown"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 1,
+      "overriden_lines": 0
+    },
+    "49567ea8e3b8ab96": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_2787ca821ffeI2Och0cJdhaogY",
+        "model": "opencode-go/kimi-k2.5"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 2,
+      "overriden_lines": 0
+    },
+    "4bd2cfd502f0b476": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_2787ca821ffeI2Och0cJdhaogY-40565113-f881-4911-9d60-45757882c7ac",
+        "model": "unknown"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 1,
+      "overriden_lines": 0
+    },
+    "575a642fd2d2ea46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_2787ca821ffeI2Och0cJdhaogY-845ec2e2-af43-4ae7-8714-9a505df164c5",
+        "model": "unknown"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 2,
+      "overriden_lines": 0
+    },
+    "5baa178c5b3f4a49": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_2787ca821ffeI2Och0cJdhaogY-7ffd769e-34df-4584-bee5-791f41cade9d",
+        "model": "unknown"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 79,
+      "overriden_lines": 0
+    },
+    "60f3aad7d27079af": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_2787ca821ffeI2Och0cJdhaogY-ac620e09-434c-44b7-a878-f76f82255488",
+        "model": "unknown"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 1,
+      "overriden_lines": 0
+    },
+    "66645d7142b9fbcd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_2787ca821ffeI2Och0cJdhaogY-5980afcf-84a6-4cad-ad39-9b3398d0ef3a",
+        "model": "unknown"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 2,
+      "overriden_lines": 0
+    },
+    "6a37e2c5fe082294": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7c7f5a62-65f3-42ef-84b3-195fb3b46d25",
+        "model": "claude-opus-4-6"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 554,
+      "overriden_lines": 0
+    },
+    "7c87aa4cf1d24692": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_2787ca821ffeI2Och0cJdhaogY-4df0636d-7887-43b3-af11-002cfdefb5bf",
+        "model": "unknown"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 1,
+      "overriden_lines": 0
+    },
+    "955ab11aa77f5978": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_2787ca821ffeI2Och0cJdhaogY-4a4cc62e-326f-46ca-9fdc-5dfeab069414",
+        "model": "unknown"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 1,
+      "overriden_lines": 0
+    },
+    "9f745582af0a1891": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_2787ca821ffeI2Och0cJdhaogY-9d02cfb9-e0e2-4cfc-a366-67e55d915d98",
+        "model": "unknown"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 65,
+      "overriden_lines": 0
+    },
+    "a7014d06bf43bcc6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f3640fad-94e9-41e6-873c-a53b247c6e31",
+        "model": "claude-opus-4-6"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 48,
+      "overriden_lines": 0
+    },
+    "a9d8e9b6ecd03586": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_2787ca821ffeI2Och0cJdhaogY-bb5941a3-c693-4375-81b1-02a87e55b7ba",
+        "model": "unknown"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 2,
+      "overriden_lines": 0
+    },
+    "afe3d5905cd5b031": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_2787ca821ffeI2Och0cJdhaogY-6d31a264-18b4-4185-97cc-1f20bb7fcbd8",
+        "model": "unknown"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 499,
+      "overriden_lines": 0
+    },
+    "b2ef56481791c61f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_2787ca821ffeI2Och0cJdhaogY-64158e32-d0c0-4a90-b628-f760c0b2ef8d",
+        "model": "unknown"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 1,
+      "overriden_lines": 0
+    },
+    "caf5c9f37bb10f59": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_2787ca821ffeI2Och0cJdhaogY-d78d80fe-54e7-4c12-a48d-2b156790e3f5",
+        "model": "unknown"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 1,
+      "overriden_lines": 0
+    },
+    "db0cd686a15ed5fd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8d05eb86-b79e-4ecc-8419-67a8f6b3a11f",
+        "model": "claude-opus-4-6"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 2734,
+      "overriden_lines": 0
+    },
+    "e4d5aefa4e81a0d7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_2787ca821ffeI2Och0cJdhaogY-aefd01c5-193b-41a4-8d9c-935443a4d79f",
+        "model": "unknown"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 2,
+      "overriden_lines": 0
+    },
+    "ed3f6481fc96460b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_2787ca821ffeI2Och0cJdhaogY-d7d8b099-fd13-4f41-a92b-a1f3534755ff",
+        "model": "unknown"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 58,
+      "overriden_lines": 0
+    },
+    "ef8abac97108359c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_2787ca821ffeI2Och0cJdhaogY-6892cc30-ffad-4de7-a9b8-0cf3ea5525ba",
+        "model": "unknown"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 1,
+      "overriden_lines": 0
+    },
+    "f4eb55fe513dd4bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fafd85c5-fb95-43d1-92d8-5ac1a9c3728c",
+        "model": "claude-opus-4-6"
+      },
+      "human_author": "Donovan Yohan",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 172,
+      "overriden_lines": 0
+    }
+  }
+}
